@@ -133,6 +133,7 @@ class DesignEffortSerializer(serializers.ModelSerializer):
         extra_kwargs = {
             'title': {'required': True},
             'category_id': {'required': True},  # Allow category to be optional in input
+            'description': {'required': False}
         }
 
     def create(self, validated_data):
@@ -160,7 +161,7 @@ class MappingSerializer(serializers.ModelSerializer):
         fields = ['id', 'title', 'description', 'created_at', 'updated_at', 'design_efforts', 'type']
         extra_kwargs = {
             'title': {'required': True},
-            'description': {'required': True},
+            'description': {'required': False},
             'type': {'required': True}
         }
 
@@ -197,10 +198,11 @@ class PurposeSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Purpose
-        fields = ['id', 'local_id', 'title', 'description', 'project', 'created_at', 'updated_at', 'desired_outcomes', 'design_efforts']
+        fields = ['id', 'user', 'local_id', 'title', 'description', 'project', 'created_at', 'updated_at', 'desired_outcomes', 'design_efforts']
+        read_only_fields = ['id', 'user', 'local_id', 'created_at', 'updated_at']
         extra_kwargs = {
             'title': {'required': True},
-            'description': {'required': True}
+            'description': {'required': False}
         }
 
     def create(self, validated_data):
@@ -243,8 +245,8 @@ class ProjectEffortSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = ProjectEffort
-        fields = ['id', 'project', 'created_at', 'updated_at', 'design_effort', 'outcomes', 'purpose', 'local_id', 'links', 'value_status', 'checked_by', 'checked_at']
-        read_only_fields = ['id', 'local_id', 'created_at', 'updated_at']
+        fields = ['id', 'user', 'project', 'created_at', 'updated_at', 'design_effort', 'outcomes', 'purpose', 'local_id', 'links', 'value_status', 'checked_by', 'checked_at']
+        read_only_fields = ['id', 'user', 'local_id', 'created_at', 'updated_at']
 
     def create(self, validated_data):
         links_data = validated_data.pop('links', [])
