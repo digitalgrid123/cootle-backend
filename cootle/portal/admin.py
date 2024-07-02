@@ -3,6 +3,8 @@ from django.contrib.auth.admin import UserAdmin
 from .models import User
 from django.db import transaction
 from django.core.exceptions import ValidationError
+from django.utils.translation import gettext_lazy as _
+from django import forms
 from .models import Membership, Company, Invitation, Notification, DesignEffort, Mapping, Project, Purpose, ProjectEffort, ProjectEffortLink
 from .forms import PurposeAdminForm, ProjectEffortAdminForm
 
@@ -27,20 +29,51 @@ class PurposeAdmin(admin.ModelAdmin):
     filter_horizontal = ('desired_outcomes', 'design_efforts')
     form = PurposeAdminForm
 
+class OutcomesFilter(admin.SimpleListFilter):
+    title = _('outcomes')
+    parameter_name = 'outcomes'
+
+    def lookups(self, request, model_admin):
+        outcomes = Mapping.objects.filter(type='OUT')
+        return [(outcome.id, outcome.title) for outcome in outcomes]
+
+    def queryset(self, request, queryset):
+        if self.value():
+            return queryset.filter(outcomes__id__exact=self.value())
+        return queryset
+
+class ProjectEffortAdminForm(forms.ModelForm):
+    class Meta:
+        model = ProjectEffort
+        fields = '__all__'
+
+class ProjectEffortLinkInline(admin.TabularInline):
+    model = ProjectEffortLink
+    extra = 1  # Number of extra inline forms to display
+
 class ProjectEffortAdmin(admin.ModelAdmin):
-    list_display = ('user', 'project', 'design_effort', 'outcome', 'purpose', 'local_id')
-    search_fields = ('user__username', 'project__name', 'design_effort__title', 'outcome__title', 'purpose__title')
-    list_filter = ('project', 'design_effort', 'outcome', 'purpose')
-
-    # Custom form integration
+    list_display = ('user', 'project', 'design_effort', 'display_outcomes', 'purpose', 'local_id')
+    search_fields = ('user__username', 'project__name', 'design_effort__title', 'purpose__title')
+    list_filter = ('project', 'design_effort', 'purpose', OutcomesFilter)
     form = ProjectEffortAdminForm
-
-    # Optionally, include inline editing for ProjectEffortLink
-    class ProjectEffortLinkInline(admin.TabularInline):
-        model = ProjectEffortLink
-        extra = 1  # Number of extra inline forms to display
-
     inlines = [ProjectEffortLinkInline]
+
+    def display_outcomes(self, obj):
+        return ", ".join([outcome.title for outcome in obj.outcomes.all()])
+    display_outcomes.short_description = 'Outcomes'
+
+    def get_search_results(self, request, queryset, search_term):
+        queryset, use_distinct = super().get_search_results(request, queryset, search_term)
+        try:
+            search_terms = search_term.split()
+            for term in search_terms:
+                if term.isdigit():
+                    # Add additional search term matching for related fields
+                    queryset |= self.model.objects.filter(outcomes__title__icontains=term)
+        except ValueError:
+            pass
+        return queryset, use_distinct
+
 
 # Register the ProjectEffort model with the ProjectEffortAdmin class
 admin.site.register(ProjectEffort, ProjectEffortAdmin)

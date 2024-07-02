@@ -154,7 +154,7 @@ class ProjectEffort(models.Model):
     user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='created_project_efforts')
     project = models.ForeignKey(Project, on_delete=models.CASCADE)
     design_effort = models.ForeignKey(DesignEffort, on_delete=models.CASCADE)
-    outcome = models.ForeignKey(Mapping, on_delete=models.CASCADE)
+    outcomes = models.ManyToManyField(Mapping, blank=True)
     purpose = models.ForeignKey(Purpose, on_delete=models.CASCADE)
     local_id = models.PositiveIntegerField(editable=False)
     created_at = models.DateTimeField(auto_now_add=True)

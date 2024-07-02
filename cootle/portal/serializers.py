@@ -132,7 +132,6 @@ class DesignEffortSerializer(serializers.ModelSerializer):
         read_only_fields = ['category']
         extra_kwargs = {
             'title': {'required': True},
-            'description': {'required': True},
             'category_id': {'required': True},  # Allow category to be optional in input
         }
 
@@ -234,8 +233,8 @@ class ProjectEffortLinkSerializer(serializers.ModelSerializer):
         fields = ['id', 'link']
 
 class ProjectEffortSerializer(serializers.ModelSerializer):
-    outcome = serializers.PrimaryKeyRelatedField(
-        queryset=Mapping.objects.filter(type='OUT'), required=False
+    outcomes = serializers.PrimaryKeyRelatedField(
+        queryset=Mapping.objects.filter(type='OUT'), many=True, required=False
     )
     links = ProjectEffortLinkSerializer(many=True, required=False)
     project = serializers.PrimaryKeyRelatedField(queryset=Project.objects.all(), required=False)
@@ -244,22 +243,25 @@ class ProjectEffortSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = ProjectEffort
-        fields = ['id', 'project', 'created_at', 'updated_at', 'design_effort', 'outcome', 'purpose', 'local_id', 'links', 'value_status', 'checked_by', 'checked_at']
+        fields = ['id', 'project', 'created_at', 'updated_at', 'design_effort', 'outcomes', 'purpose', 'local_id', 'links', 'value_status', 'checked_by', 'checked_at']
         read_only_fields = ['id', 'local_id', 'created_at', 'updated_at']
 
     def create(self, validated_data):
         links_data = validated_data.pop('links', [])
+        outcomes_data = validated_data.pop('outcomes', [])
         project_effort = ProjectEffort.objects.create(**validated_data)
 
         # Create related ProjectEffortLink instances
         for link_data in links_data:
             ProjectEffortLink.objects.create(project_effort=project_effort, **link_data)
+        for outcome in outcomes_data:
+            project_effort.outcomes.add(outcome)
         return project_effort
 
     def update(self, instance, validated_data):
         links_data = validated_data.pop('links', None)
+        outcomes_data = validated_data.pop('outcomes', None)
         instance.design_effort = validated_data.get('design_effort', instance.design_effort)
-        instance.outcome = validated_data.get('outcome', instance.outcome)
         instance.purpose = validated_data.get('purpose', instance.purpose)
         instance.value_status = validated_data.get('value_status', instance.value_status)
         instance.checked_by = validated_data.get('checked_by', instance.checked_by)
@@ -271,5 +273,8 @@ class ProjectEffortSerializer(serializers.ModelSerializer):
             instance.links.all().delete()
             for link_data in links_data:
                 ProjectEffortLink.objects.create(project_effort=instance, **link_data)
+        
+        if outcomes_data is not None:
+            instance.outcomes.set(outcomes_data)
 
         return instance

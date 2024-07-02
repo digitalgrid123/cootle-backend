@@ -1089,7 +1089,6 @@ class CreateDesignEffortView(generics.CreateAPIView):
         except Company.DoesNotExist:
             return Response({'status': 'Company does not exist'}, status=status.HTTP_404_NOT_FOUND)
 
-
 class UpdateDesignEffortView(generics.UpdateAPIView):
     serializer_class = DesignEffortSerializer
     permission_classes = [IsAuthenticated]
@@ -1121,6 +1120,7 @@ class UpdateDesignEffortView(generics.UpdateAPIView):
 
         except DesignEffort.DoesNotExist:
             return Response({'status': 'Design effort does not exist'}, status=status.HTTP_404_NOT_FOUND)
+
 
 
 class DeleteDesignEffortView(generics.DestroyAPIView):
@@ -1614,17 +1614,21 @@ class CreateProjectEffortView(generics.CreateAPIView):
             if not Membership.objects.filter(company=company, user=user, is_admin=True).exists():
                 return Response({'status': 'Permission denied'}, status=status.HTTP_403_FORBIDDEN)
 
-            # Validate design_effort, outcome, and purpose
+            # Validate design_effort and purpose
             design_effort_id = request.data.get('design_effort')
-            outcome_id = request.data.get('outcome')
             purpose_id = request.data.get('purpose')
 
             design_effort = DesignEffort.objects.get(id=design_effort_id, company=company) if design_effort_id else None
-            outcome = Mapping.objects.get(id=outcome_id, company=company) if outcome_id else None
             purpose = Purpose.objects.get(id=purpose_id, project=project)
 
             # Save the project effort with the associated user and project
-            project_effort = serializer.save(user=user, project=project, design_effort=design_effort, outcome=outcome, purpose=purpose)
+            project_effort = serializer.save(user=user, project=project, design_effort=design_effort, purpose=purpose)
+
+            # Handle ManyToMany relationship for outcomes
+            outcomes_ids = request.data.get('outcomes', [])
+            if outcomes_ids:
+                outcomes = Mapping.objects.filter(id__in=outcomes_ids, company=company)
+                project_effort.outcomes.set(outcomes)
 
             return Response({'status': 'Project effort created successfully', 'local_id': project_effort.local_id}, status=status.HTTP_201_CREATED)
         
@@ -1869,30 +1873,23 @@ class InsightsValueRatioView(generics.ListAPIView):
                 except ValueError:
                     return Response({'status': 'Invalid date format'}, status=status.HTTP_400_BAD_REQUEST)
 
-            # Get all design effort IDs and their counts
-            design_effort_ids = list(project_efforts.values_list('design_effort_id', flat=True))
-            design_effort_counts = Counter(design_effort_ids)
-
-            # Retrieve unique design efforts
-            unique_design_efforts = DesignEffort.objects.filter(id__in=design_effort_counts.keys())
-
-            # Initialize dictionary to hold value counts
+             # Initialize dictionary to hold value counts
             value_counts = {value.title: 0 for value in Mapping.objects.filter(company=company, type='VAL')}
 
             # Count values based on design efforts' associations with Mapping objects
-            for design_effort in unique_design_efforts:
-                count = design_effort_counts[design_effort.id]
+            for effort in project_efforts:
+                design_effort = effort.design_effort
                 for value in Mapping.objects.filter(design_efforts=design_effort, type='VAL'):
                     if value.title in value_counts:
-                        value_counts[value.title] += count
+                        value_counts[value.title] += 1
 
-            # Calculate value ratios based on total realized efforts
-            total_realized_efforts = project_efforts.count()
+            # Calculate value ratios based on total contributions (which can be more than total efforts)
+            total_contributions = sum(value_counts.values())
             value_ratios = []
 
             for value_title, count in value_counts.items():
-                if total_realized_efforts > 0:
-                    ratio = (count / total_realized_efforts) * 100
+                if total_contributions > 0:
+                    ratio = (count / total_contributions) * 100
                 else:
                     ratio = 0
                 value_ratios.append({
@@ -1952,30 +1949,23 @@ class InsightsObjectiveRatioView(generics.ListAPIView):
                 except ValueError:
                     return Response({'status': 'Invalid date format'}, status=status.HTTP_400_BAD_REQUEST)
 
-            # Get all design effort IDs and their counts
-            design_effort_ids = list(project_efforts.values_list('design_effort_id', flat=True))
-            design_effort_counts = Counter(design_effort_ids)
-
-            # Retrieve unique design efforts
-            unique_design_efforts = DesignEffort.objects.filter(id__in=design_effort_counts.keys())
-
-            # Initialize dictionary to hold value counts
+            # Initialize dictionary to hold objective counts
             objective_counts = {objective.title: 0 for objective in Mapping.objects.filter(company=company, type='OBJ')}
 
-            # Count values based on design efforts' associations with Mapping objects
-            for design_effort in unique_design_efforts:
-                count = design_effort_counts[design_effort.id]
+            # Count objectives based on design efforts' associations with Mapping objects
+            for effort in project_efforts:
+                design_effort = effort.design_effort
                 for objective in Mapping.objects.filter(design_efforts=design_effort, type='OBJ'):
                     if objective.title in objective_counts:
-                        objective_counts[objective.title] += count
+                        objective_counts[objective.title] += 1
 
-            # Calculate value ratios based on total realized efforts
-            total_realized_efforts = project_efforts.count()
+            # Calculate objective ratios based on total contributions (which can be more than total efforts)
+            total_contributions = sum(objective_counts.values())
             objective_ratios = []
 
             for objective_title, count in objective_counts.items():
-                if total_realized_efforts > 0:
-                    ratio = (count / total_realized_efforts) * 100
+                if total_contributions > 0:
+                    ratio = (count / total_contributions) * 100
                 else:
                     ratio = 0
                 objective_ratios.append({
