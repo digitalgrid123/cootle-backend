@@ -172,7 +172,7 @@ class MappingSerializer(serializers.ModelSerializer):
         return mapping
 
     def update(self, instance, validated_data):
-        instance.title = instance.title
+        instance.title = validated_data.get('title', instance.title)
         instance.description = validated_data.get('description', instance.description)
         instance.type = instance.type
 
