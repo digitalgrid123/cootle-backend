@@ -340,7 +340,25 @@ class UserInfoView(generics.GenericAPIView):
         user = request.user
         serializer = self.get_serializer(user)
         return Response(serializer.data, status=status.HTTP_200_OK)
+    
+class UserInfoByID(generics.GenericAPIView):
+    serializer_class = UserSerializer
+    permission_classes = [IsAuthenticated]
 
+    @swagger_auto_schema(
+        operation_description="Get the user's info by ID",
+        responses={200: "User info."}
+    )
+    def get(self, request, *args, **kwargs):
+        user_id = kwargs.get('user_id')
+        if not user_id:
+            return Response({'status': 'User ID is required'}, status=status.HTTP_400_BAD_REQUEST)
+        try:
+            user = User.objects.get(id=user_id)
+            serializer = self.get_serializer(user)
+            return Response(serializer.data, status=status.HTTP_200_OK)
+        except User.DoesNotExist:
+            return Response({'status': 'User does not exist'}, status=status.HTTP_404_NOT_FOUND)
 
 class DashboardInfoView(generics.GenericAPIView):
     permission_classes = [IsAuthenticated]
