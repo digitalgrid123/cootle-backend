@@ -1446,7 +1446,7 @@ class ProjectListView(generics.ListAPIView):
 
 class CreatePurposeView(generics.CreateAPIView):
     serializer_class = PurposeSerializer
-    permission_classes = [IsAuthenticated, IsAdminUser]
+    permission_classes = [IsAuthenticated]
 
     @swagger_auto_schema(
         operation_description="Create a new purpose",
@@ -1468,7 +1468,7 @@ class CreatePurposeView(generics.CreateAPIView):
             company = Company.objects.get(id=current_company_id)
             project = Project.objects.get(id=project_id, company=company)
             user = request.user
-            if not Membership.objects.filter(company=company, user=user, is_admin=True).exists():
+            if not Membership.objects.filter(company=company, user=user).exists():
                 return Response({'status': 'Permission denied'}, status=status.HTTP_403_FORBIDDEN)
             
             # Save the purpose with the associated user and project
@@ -1482,7 +1482,7 @@ class CreatePurposeView(generics.CreateAPIView):
         
 class EditPurposeView(generics.UpdateAPIView):
     serializer_class = PurposeSerializer
-    permission_classes = [IsAuthenticated, IsAdminUser]
+    permission_classes = [IsAuthenticated]
 
     @swagger_auto_schema(
         operation_description="Edit a purpose",
@@ -1507,9 +1507,12 @@ class EditPurposeView(generics.UpdateAPIView):
                 return Response({'status': 'Permission denied'}, status=status.HTTP_403_FORBIDDEN)
 
             # Additional membership check
-            if not Membership.objects.filter(company_id=current_company_id, user=user, is_admin=True):
+            if not Membership.objects.filter(company_id=current_company_id, user=user):
                 return Response({'status': 'Permission denied'}, status=status.HTTP_403_FORBIDDEN)
             
+            if purpose.user != request.user:
+                return Response({'status': 'Permission denied'}, status=status.HTTP_403_FORBIDDEN)
+
             serializer = self.get_serializer(purpose, data=request.data, partial=True)
             serializer.is_valid(raise_exception=True)
             serializer.save()
@@ -1539,7 +1542,10 @@ class RemovePurposeView(generics.DestroyAPIView):
 
 
             # Additional membership check
-            if not Membership.objects.filter(company_id=current_company_id, user=user, is_admin=True):
+            if not Membership.objects.filter(company_id=current_company_id, user=user):
+                return Response({'status': 'Permission denied'}, status=status.HTTP_403_FORBIDDEN)
+            
+            if purpose.user != request.user:
                 return Response({'status': 'Permission denied'}, status=status.HTTP_403_FORBIDDEN)
             
             purpose.delete()
@@ -1587,7 +1593,7 @@ class PurposeListView(generics.ListAPIView):
 class CreateProjectEffortView(generics.CreateAPIView):
     queryset = ProjectEffort.objects.all()
     serializer_class = ProjectEffortSerializer
-    permission_classes = [IsAuthenticated, IsAdminUser]
+    permission_classes = [IsAuthenticated]
 
     @swagger_auto_schema(
         operation_description="Create a new project effort",
@@ -1611,7 +1617,7 @@ class CreateProjectEffortView(generics.CreateAPIView):
             user = request.user
 
             # Validate membership
-            if not Membership.objects.filter(company=company, user=user, is_admin=True).exists():
+            if not Membership.objects.filter(company=company, user=user).exists():
                 return Response({'status': 'Permission denied'}, status=status.HTTP_403_FORBIDDEN)
 
             # Validate design_effort and purpose
@@ -1686,7 +1692,7 @@ class ListProjectEffortView(generics.ListAPIView):
         
 class EditProjectEffortView(generics.UpdateAPIView):
     serializer_class = ProjectEffortSerializer
-    permission_classes = [IsAuthenticated, IsAdminUser]
+    permission_classes = [IsAuthenticated]
 
     @swagger_auto_schema(
         operation_description="Edit a project effort",
@@ -1711,7 +1717,10 @@ class EditProjectEffortView(generics.UpdateAPIView):
                 return Response({'status': 'Permission denied'}, status=status.HTTP_403_FORBIDDEN)
 
             # Additional membership check
-            if not Membership.objects.filter(company_id=current_company_id, user=user, is_admin=True).exists():
+            if not Membership.objects.filter(company_id=current_company_id, user=user).exists():
+                return Response({'status': 'Permission denied'}, status=status.HTTP_403_FORBIDDEN)
+            
+            if project_effort.user != request.user:
                 return Response({'status': 'Permission denied'}, status=status.HTTP_403_FORBIDDEN)
             
             # Validate design_effort, outcome, and purpose if provided in request
@@ -1800,7 +1809,7 @@ class UpdateValueStatusView(generics.UpdateAPIView):
             return Response({'status': f'An error occurred: {str(e)}'}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
 class DestroyProjectEffortView(generics.DestroyAPIView):
-    permission_classes = [IsAuthenticated, IsAdminUser]
+    permission_classes = [IsAuthenticated]
 
     @swagger_auto_schema(
         operation_description="Delete a project effort",
@@ -1820,9 +1829,12 @@ class DestroyProjectEffortView(generics.DestroyAPIView):
                 return Response({'status': 'Permission denied'}, status=status.HTTP_403_FORBIDDEN)
             
             # Additional membership check
-            if not Membership.objects.filter(company_id=current_company_id, user=user, is_admin=True):
+            if not Membership.objects.filter(company_id=current_company_id, user=user):
                 return Response({'status': 'Permission denied'}, status=status.HTTP_403_FORBIDDEN)
             
+            if project_effort.user != request.user:
+                return Response({'status': 'Permission denied'}, status=status.HTTP_403_FORBIDDEN)
+
             project_effort.delete()
             return Response({'status': 'Project effort deleted successfully'}, status=status.HTTP_200_OK)
         
