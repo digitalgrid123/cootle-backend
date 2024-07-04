@@ -1,5 +1,5 @@
 from rest_framework import serializers
-from .models import User, Company, Invitation, Notification, Category, DesignEffort, Mapping, Project, Purpose, ProjectEffort, ProjectEffortLink
+from .models import User, Company, Invitation, Notification, Membership, Category, DesignEffort, Mapping, Project, Purpose, ProjectEffort, ProjectEffortLink
 from django.conf import settings
 
 class UserSerializer(serializers.ModelSerializer):
@@ -35,6 +35,15 @@ class UserUpdateSerializer(serializers.ModelSerializer):
         model = User
         fields = ['fullname', 'profile_pic']
 
+class UserAdminUpdateSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = User
+        fields = ['is_admin']
+
+class MembershipAdminUpdateSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Membership
+        fields = ['is_admin']
 
 class CompanySerializer(serializers.ModelSerializer):
     class Meta:
