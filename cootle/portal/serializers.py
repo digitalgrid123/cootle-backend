@@ -179,7 +179,8 @@ class MappingSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Mapping
-        fields = ['id', 'title', 'description', 'created_at', 'updated_at', 'design_efforts', 'type']
+        fields = ['id', 'title', 'description', 'created_at', 'updated_at', 'design_efforts', 'type', 'is_archived']
+        read_only_fields = ['id', 'created_at', 'updated_at', 'is_archived']
         extra_kwargs = {
             'title': {'required': True},
             'description': {'required': False},

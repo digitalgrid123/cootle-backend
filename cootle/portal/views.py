@@ -1454,6 +1454,36 @@ class RemoveMappingView(generics.DestroyAPIView):
             return Response({'status': 'Mapping does not exist'}, status=status.HTTP_404_NOT_FOUND)
 
 
+class ArchiveMappingView(generics.UpdateAPIView):
+    permission_classes = [IsAuthenticated]
+
+    @swagger_auto_schema(
+        operation_description="Archive a mapping",
+        responses={200: "Mapping archived successfully."}
+    )
+    def patch(self, request, *args, **kwargs):
+        mapping_id = request.data.get('mapping_id')
+        if not mapping_id:
+            return Response({'status': 'Mapping ID is required'}, status=status.HTTP_400_BAD_REQUEST)
+
+        try:
+            mapping = Mapping.objects.get(id=mapping_id)
+            current_company_id = request.session.get('current_company_id')
+            if not current_company_id or str(mapping.company.id) != str(current_company_id):
+                return Response({'status': 'Permission denied'}, status=status.HTTP_403_FORBIDDEN)
+
+            # Ensure the user is an admin of the company
+            if not Membership.objects.filter(company=mapping.company, user=request.user, is_admin=True).exists():
+                return Response({'status': 'Permission denied'}, status=status.HTTP_403_FORBIDDEN)
+
+            mapping.is_archived = True
+            mapping.save()
+            return Response({'status': 'Mapping archived successfully'}, status=status.HTTP_200_OK)
+
+        except Mapping.DoesNotExist:
+            return Response({'status': 'Mapping does not exist'}, status=status.HTTP_404_NOT_FOUND)
+
+
 class CreateProjectView(generics.CreateAPIView):
     serializer_class = ProjectSerializer
     permission_classes = [IsAuthenticated, IsAdminUser]
