@@ -12,6 +12,7 @@ class User(AbstractUser):
     verification_code = models.CharField(max_length=6, blank=True, null=True)
     fullname = models.CharField(max_length=30, blank=True, null=True)  # Changed TextField to CharField
     profile_pic = models.ImageField(upload_to='images/profile-pics/', blank=True, null=True)
+    is_owner = models.BooleanField(default=False)
 
     def save(self, *args, **kwargs):
         if not self.fullname:
@@ -43,6 +44,7 @@ class Membership(models.Model):
     company = models.ForeignKey(Company, on_delete=models.CASCADE)
 #     role = models.CharField(max_length=20, choices=(('member', 'Member'), ('admin', 'Admin')))
     is_admin = models.BooleanField(default=False)
+    is_owner = models.BooleanField(default=False)
     
     class Meta:
         unique_together = ('user', 'company')

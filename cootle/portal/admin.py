@@ -11,7 +11,10 @@ from .forms import PurposeAdminForm, ProjectEffortAdminForm
 
 class CustomUserAdmin(UserAdmin):
     model = User
-    list_display = ['username', 'email', 'is_verified', 'is_admin']
+    list_display = ['username', 'email', 'is_verified', 'is_admin', 'is_owner']
+    fieldsets = UserAdmin.fieldsets + (
+        (None, {'fields': ('is_verified', 'is_admin', 'is_owner')}),
+    )
 
 admin.site.register(User, CustomUserAdmin)
 admin.site.register(Company)
@@ -78,15 +81,19 @@ class ProjectEffortAdmin(admin.ModelAdmin):
 # Register the ProjectEffort model with the ProjectEffortAdmin class
 admin.site.register(ProjectEffort, ProjectEffortAdmin)
 
-def assign_company(user, company, is_admin=False):
+def assign_company(user, company, is_admin=False, is_owner=False):
     # Check if the user is already an admin in any company
     # if is_admin and Membership.objects.filter(user=user, is_admin=True).exists():
     #     raise ValidationError('A user can only be an admin for one company.')
 
     with transaction.atomic():
         # Create the membership record
-        Membership.objects.create(user=user, company=company, is_admin=is_admin)
+        Membership.objects.create(user=user, company=company, is_admin=is_admin, is_owner=is_owner)
         if is_admin:
             # Update the user to reflect the admin status
-            user.is_admin = True
+            user.is_owner = True
+            user.save()
+        if is_owner:
+            # Update the user to reflect the owner status
+            user.is_owner = True
             user.save()

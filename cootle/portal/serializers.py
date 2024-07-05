@@ -5,7 +5,7 @@ from django.conf import settings
 class UserSerializer(serializers.ModelSerializer):
     class Meta:
         model = User
-        fields = ['id', 'email', 'fullname', 'is_verified', 'is_admin', 'profile_pic']
+        fields = ['id', 'email', 'fullname', 'is_verified', 'is_admin', 'is_owner', 'profile_pic']
         extra_kwargs = {
             'email': {'required': True},
             'fullname': {'required': True},
@@ -68,11 +68,13 @@ class InvitationListSerializer(serializers.ModelSerializer):
     invited_user_fullname = serializers.SerializerMethodField()
     invited_user_profile_pic = serializers.SerializerMethodField()
     invited_user_id = serializers.SerializerMethodField()
+    invited_is_admin = serializers.SerializerMethodField()
+    invited_is_owner = serializers.SerializerMethodField()
 
     class Meta:
         model = Invitation
-        fields = ['email', 'company', 'company_name', 'invited_by', 'invited_by_email', 'created_at', 'accepted', 'accepted_at', 'rejected', 'invited_user_id', 'invited_user_fullname', 'invited_user_profile_pic']
-        read_only_fields = ['company_name', 'invited_by_email', 'invited_user_id', 'invited_user_fullname', 'invited_user_profile_pic']
+        fields = ['email', 'company', 'company_name', 'invited_by', 'invited_by_email', 'created_at', 'accepted', 'accepted_at', 'rejected', 'invited_user_id', 'invited_user_fullname', 'invited_user_profile_pic', 'invited_is_admin', 'invited_is_owner']
+        read_only_fields = ['company_name', 'invited_by_email', 'invited_user_id', 'invited_user_fullname', 'invited_user_profile_pic', 'invited_is_admin', 'invited_is_owner']
 
     def get_invited_user_fullname(self, obj):
         user = User.objects.filter(email=obj.email).first()
@@ -85,6 +87,16 @@ class InvitationListSerializer(serializers.ModelSerializer):
     def get_invited_user_id(self, obj):
         user = User.objects.filter(email=obj.email).first()
         return user.id if user else None
+    
+    def get_invited_is_admin(self, obj):
+        user = User.objects.filter(email=obj.email).first()
+        membership = Membership.objects.filter(user=user, company=obj.company).first()
+        return membership.is_admin if membership else False
+    
+    def get_invited_is_owner(self, obj):
+        user = User.objects.filter(email=obj.email).first()
+        membership = Membership.objects.filter(user=user, company=obj.company).first()
+        return membership.is_owner if membership else False
 
 
 class AcceptEmailInvitationSerializer(serializers.Serializer):

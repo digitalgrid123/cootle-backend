@@ -543,7 +543,7 @@ class AcceptEmailInvitationView(generics.GenericAPIView):
             invitation.accepted = True
             invitation.accepted_at = timezone.now()
             invitation.save()
-            assign_company(user, invitation.company, is_admin=False)
+            assign_company(user, invitation.company, is_admin=False, is_owner=False)
 
         # Generate a passcode or verification code
         code = user.generate_verification_code()
@@ -583,7 +583,7 @@ class AcceptInvitationView(generics.GenericAPIView):
             invitation.accepted_at = timezone.now()
             invitation.save()
             assign_company(user, company, is_admin=False)
-            membership = Membership.objects.get(company=company, is_admin=True)
+            membership = Membership.objects.get(company=company, is_admin=True, is_owner=True)
             notification_data = {
                 'user': membership.user.id,
                 'message': f"{user.fullname} has accepted the invitation to join {company.name}",
@@ -637,7 +637,7 @@ class RejectInvitationView(generics.GenericAPIView):
         with transaction.atomic():
             invitation.rejected = True
             invitation.save()
-            membership = Membership.objects.get(company=company, is_admin=True)
+            membership = Membership.objects.get(company=company, is_admin=True, is_owner=True)
             notification_data = {
                 'user': membership.user.id,
                 'message': f"{user.fullname} has rejected the invitation to join {company.name}",
@@ -706,6 +706,7 @@ class ListInvitationsView(generics.ListAPIView):
                     'user': {
                         'fullname': user.fullname,
                         'email': user.email,
+                        'is_owner': user.is_owner,
                         'profile_pic': f"{settings.BASE_URL}{user.profile_pic.url}" if user.profile_pic else None
                     },
                     'invitations': serializer.data
@@ -729,11 +730,12 @@ class CreateCompanyView(generics.CreateAPIView):
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         company = serializer.save()
-        assign_company(request.user, company, is_admin=True)
+        assign_company(request.user, company, is_admin=True, is_owner=True)
         request.session['current_company_id'] = company.id
         session_id = request.session.session_key
         is_admin = True
-        return Response({'status': 'Company created successfully', 'session_id': session_id, 'is_admin': is_admin}, status=status.HTTP_201_CREATED)
+        is_owner = True
+        return Response({'status': 'Company created successfully', 'session_id': session_id, 'is_admin': is_admin, 'is_owner': is_owner}, status=status.HTTP_201_CREATED)
 
 
 class SetCurrentCompanyView(APIView):
@@ -760,8 +762,8 @@ class SetCurrentCompanyView(APIView):
                 request.session.save()
                 session_id = request.session.session_key
                 membership = request.user.membership_set.get(company=company)
-                is_admin = membership.is_admin
-                return Response({'status': 'Current company set successfully', 'session_id': session_id, 'is_admin': is_admin}, status=status.HTTP_200_OK)
+                is_owner = membership.is_owner
+                return Response({'status': 'Current company set successfully', 'session_id': session_id, 'is_owner': is_owner}, status=status.HTTP_200_OK)
             else:
                 return Response({'status': 'User is not a member of this company'}, status=status.HTTP_403_FORBIDDEN)
         except Company.DoesNotExist:
@@ -830,8 +832,8 @@ class CompanyMembersView(generics.ListAPIView):
 
         try:
             company = Company.objects.get(id=current_company_id)
-            # Ensure the user is an admin of the company
-            if not company.membership_set.filter(user=request.user, is_admin=True).exists():
+            # Ensure the user is a member of the company
+            if not company.membership_set.filter(user=request.user).exists():
                 return Response({'status': 'Permission denied'}, status=status.HTTP_403_FORBIDDEN)
 
             members = company.membership_set.filter(company=company)
