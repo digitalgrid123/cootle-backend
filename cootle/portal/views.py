@@ -700,15 +700,9 @@ class ListInvitationsView(generics.ListAPIView):
             company = Company.objects.get(id=current_company_id)
             if user.membership_set.filter(company=company, is_admin=True).exists():
                 invitations = Invitation.objects.filter(
-                    company=company, invited_by=user)
+                    company=company)
                 serializer = self.get_serializer(invitations, many=True)
                 response_data = {
-                    'user': {
-                        'fullname': user.fullname,
-                        'email': user.email,
-                        'is_owner': user.is_owner,
-                        'profile_pic': f"{settings.BASE_URL}{user.profile_pic.url}" if user.profile_pic else None
-                    },
                     'invitations': serializer.data
                 }
                 return Response(response_data, status=status.HTTP_200_OK)
