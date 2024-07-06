@@ -91,7 +91,7 @@ def assign_company(user, company, is_admin=False, is_owner=False):
         Membership.objects.create(user=user, company=company, is_admin=is_admin, is_owner=is_owner)
         if is_admin:
             # Update the user to reflect the admin status
-            user.is_owner = True
+            user.is_admin = True
             user.save()
         if is_owner:
             # Update the user to reflect the owner status
