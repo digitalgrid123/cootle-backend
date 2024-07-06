@@ -1387,6 +1387,65 @@ class RemoveDesignEffortViewMapping(generics.DestroyAPIView):
             return Response({'status': 'Mapping does not exist'}, status=status.HTTP_404_NOT_FOUND)
         except DesignEffort.DoesNotExist:
             return Response({'status': 'Design effort does not exist'}, status=status.HTTP_404_NOT_FOUND)
+        
+class ArchiveDesignEffortView(generics.UpdateAPIView):
+    permission_classes = [IsAuthenticated]
+
+    @swagger_auto_schema(
+        operation_description="Archive a design effort",
+        responses={200: "Design effort archived successfully."}
+    )
+    def patch(self, request, *args, **kwargs):
+        design_effort_id = request.data.get('effort_id')
+        if not design_effort_id:
+            return Response({'status': 'Design effort ID is required'}, status=status.HTTP_400_BAD_REQUEST)
+
+        try:
+            design_effort = DesignEffort.objects.get(id=design_effort_id)
+            current_company_id = request.session.get('current_company_id')
+            if not current_company_id or str(design_effort.company.id) != str(current_company_id):
+                return Response({'status': 'Permission denied'}, status=status.HTTP_403_FORBIDDEN)
+
+            # Ensure the user is an admin of the company
+            if not Membership.objects.filter(company=design_effort.company, user=request.user, is_admin=True).exists():
+                return Response({'status': 'Permission denied'}, status=status.HTTP_403_FORBIDDEN)
+
+            design_effort.is_archived = True
+            design_effort.save()
+            return Response({'status': 'Design effort archived successfully'}, status=status.HTTP_200_OK)
+
+        except DesignEffort.DoesNotExist:
+            return Response({'status': 'Design effort does not exist'}, status=status.HTTP_404_NOT_FOUND)
+        
+
+class UnarchiveDesignEffortView(generics.UpdateAPIView):
+    permission_classes = [IsAuthenticated]
+
+    @swagger_auto_schema(
+        operation_description="Remove archive from a design effort",
+        responses={200: "Archive removed successfully."}
+    )
+    def patch(self, request, *args, **kwargs):
+        design_effort_id = request.data.get('effort_id')
+        if not design_effort_id:
+            return Response({'status': 'Design effort ID is required'}, status=status.HTTP_400_BAD_REQUEST)
+
+        try:
+            design_effort = DesignEffort.objects.get(id=design_effort_id)
+            current_company_id = request.session.get('current_company_id')
+            if not current_company_id or str(design_effort.company.id) != str(current_company_id):
+                return Response({'status': 'Permission denied'}, status=status.HTTP_403_FORBIDDEN)
+
+            # Ensure the user is an admin of the company
+            if not Membership.objects.filter(company=design_effort.company, user=request.user, is_admin=True).exists():
+                return Response({'status': 'Permission denied'}, status=status.HTTP_403_FORBIDDEN)
+
+            design_effort.is_archived = False
+            design_effort.save()
+            return Response({'status': 'Archive removed successfully'}, status=status.HTTP_200_OK)
+
+        except DesignEffort.DoesNotExist:
+            return Response({'status': 'Design effort does not exist'}, status=status.HTTP_404_NOT_FOUND)
 
 
 class MappingListView(generics.ListAPIView):

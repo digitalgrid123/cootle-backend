@@ -149,8 +149,8 @@ class DesignEffortSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = DesignEffort
-        fields = ['id', 'title', 'description', 'created_at', 'updated_at', 'category', 'category_id']
-        read_only_fields = ['category']
+        fields = ['id', 'title', 'description', 'created_at', 'updated_at', 'category', 'category_id', 'is_archived']
+        read_only_fields = ['category', 'is_archived']
         extra_kwargs = {
             'title': {'required': True},
             'category_id': {'required': True},  # Allow category to be optional in input
