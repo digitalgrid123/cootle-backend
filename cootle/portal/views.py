@@ -936,6 +936,30 @@ class RemoveMemberView(generics.DestroyAPIView):
         except Membership.DoesNotExist:
             return Response({'status': 'Member not found in the company'}, status=status.HTTP_404_NOT_FOUND)
 
+class CheckMembershipView(generics.GenericAPIView):
+    permission_classes = [IsAuthenticated]
+
+    @swagger_auto_schema(
+        operation_description="Check the membership status of the user in the company",
+        responses={200: "Membership status."}
+    )
+    def get(self, request, *args, **kwargs):
+        user = request.user
+        current_company_id = request.session.get('current_company_id')
+
+        if not current_company_id:
+            return Response({'status': 'No company selected'}, status=status.HTTP_400_BAD_REQUEST)
+
+        try:
+            company = Company.objects.get(id=current_company_id)
+            membership = company.membership_set.get(user=user)
+            is_admin = membership.is_admin
+            is_owner = membership.is_owner
+            return Response({'is_admin': is_admin, 'is_owner': is_owner}, status=status.HTTP_200_OK)
+        except Company.DoesNotExist:
+            return Response({'status': 'Company does not exist'}, status=status.HTTP_404_NOT_FOUND)
+        except Membership.DoesNotExist:
+            return Response({'status': 'User is not a member of the company'}, status=status.HTTP_403_FORBIDDEN)
 
 class NotificationListView(generics.ListAPIView):
     serializer_class = NotificationSerializer
