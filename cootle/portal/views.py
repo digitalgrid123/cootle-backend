@@ -371,6 +371,49 @@ class MemberToAdminView(generics.UpdateAPIView):
         except Exception as e:
             return Response({'status': f'An error occurred: {str(e)}'}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
+class AdminToMemberView(generics.UpdateAPIView):
+    permission_classes = [IsAuthenticated, IsAdminUser]
+
+    @swagger_auto_schema(
+        operation_description="Change the user status from Admin to Member",
+        responses={200: "User status updated successfully."}
+    )
+    def put(self, request, *args, **kwargs):
+        user_id = kwargs.get('user_id')
+        if not user_id:
+            return Response({'status': 'User ID is required'}, status=status.HTTP_400_BAD_REQUEST)
+        current_company_id = request.session.get('current_company_id')
+        if not current_company_id:
+            return Response({'status': 'No company selected'}, status=status.HTTP_400_BAD_REQUEST)
+
+        try:
+            company = Company.objects.get(id=current_company_id)
+            if not Membership.objects.filter(company=company, user=request.user, is_admin=True, is_owner=True).exists():
+                return Response({'status': 'Permission denied'}, status=status.HTTP_403_FORBIDDEN)
+            
+            user = User.objects.get(id=user_id)
+            membership = Membership.objects.get(company=company, user=user)
+
+            # Update is_admin for User
+            user_serializer = UserAdminUpdateSerializer(user, data={'is_admin': False}, partial=True)
+            user_serializer.is_valid(raise_exception=True)
+            user_serializer.save()
+
+            # Update is_admin for Membership
+            membership_serializer = MembershipAdminUpdateSerializer(membership, data={'is_admin': False}, partial=True)
+            membership_serializer.is_valid(raise_exception=True)
+            membership_serializer.save()
+            
+            return Response({'status': 'User status updated successfully'}, status=status.HTTP_200_OK)
+        except User.DoesNotExist:
+            return Response({'status': 'User does not exist'}, status=status.HTTP_404_NOT_FOUND)
+        except Membership.DoesNotExist:
+            return Response({'status': 'User is not a member of the company'}, status=status.HTTP_404_NOT_FOUND)
+        except Company.DoesNotExist:
+            return Response({'status': 'Company does not exist'}, status=status.HTTP_404_NOT_FOUND)
+        except Exception as e:
+            return Response({'status': f'An error occurred: {str(e)}'}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
 class UserInfoView(generics.GenericAPIView):
     serializer_class = UserSerializer
     permission_classes = [IsAuthenticated]
