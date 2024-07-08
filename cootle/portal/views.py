@@ -351,6 +351,9 @@ class MemberToAdminView(generics.UpdateAPIView):
             user = User.objects.get(id=user_id)
             membership = Membership.objects.get(company=company, user=user)
 
+            if user == request.user:
+                return Response({'status': 'Cannot change your own status'}, status=status.HTTP_400_BAD_REQUEST)
+
             # Update is_admin for User
             user_serializer = UserAdminUpdateSerializer(user, data={'is_admin': True}, partial=True)
             user_serializer.is_valid(raise_exception=True)
@@ -393,6 +396,9 @@ class AdminToMemberView(generics.UpdateAPIView):
             
             user = User.objects.get(id=user_id)
             membership = Membership.objects.get(company=company, user=user)
+
+            if user == request.user:
+                return Response({'status': 'Cannot change your own status'}, status=status.HTTP_400_BAD_REQUEST)
 
             # Update is_admin for User
             user_serializer = UserAdminUpdateSerializer(user, data={'is_admin': False}, partial=True)
