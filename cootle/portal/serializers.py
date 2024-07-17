@@ -73,8 +73,8 @@ class InvitationListSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Invitation
-        fields = ['email', 'company', 'company_name', 'invited_by', 'invited_by_email', 'created_at', 'accepted', 'accepted_at', 'rejected', 'invited_user_id', 'invited_user_fullname', 'invited_user_profile_pic', 'invited_is_admin', 'invited_is_owner']
-        read_only_fields = ['company_name', 'invited_by_email', 'invited_user_id', 'invited_user_fullname', 'invited_user_profile_pic', 'invited_is_admin', 'invited_is_owner']
+        fields = ['id', 'email', 'company', 'company_name', 'invited_by', 'invited_by_email', 'created_at', 'accepted', 'accepted_at', 'rejected', 'invited_user_id', 'invited_user_fullname', 'invited_user_profile_pic', 'invited_is_admin', 'invited_is_owner']
+        read_only_fields = ['id', 'company_name', 'invited_by_email', 'invited_user_id', 'invited_user_fullname', 'invited_user_profile_pic', 'invited_is_admin', 'invited_is_owner']
 
     def get_invited_user_fullname(self, obj):
         user = User.objects.filter(email=obj.email).first()

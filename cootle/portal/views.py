@@ -781,6 +781,40 @@ class ListInvitationsView(generics.ListAPIView):
         except Company.DoesNotExist:
             return Response({'status': 'Company does not exist'}, status=status.HTTP_404_NOT_FOUND)
 
+class DeleteInvitationView(generics.DestroyAPIView):
+    permission_classes = [IsAuthenticated, IsAdminUser]
+
+    @swagger_auto_schema(
+        operation_description="Delete an invitation",
+        responses={200: "Invitation deleted successfully."}
+    )
+    def delete(self, request, *args, **kwargs):
+        current_company_id = request.session.get('current_company_id')
+        if not current_company_id:
+            return Response({'status': 'No company selected'}, status=status.HTTP_400_BAD_REQUEST)
+
+        try:
+            company = Company.objects.get(id=current_company_id)
+            if not Membership.objects.filter(company=company, user=request.user, is_admin=True).exists():
+                return Response({'status': 'Permission denied'}, status=status.HTTP_403_FORBIDDEN)
+
+            invitation_id = kwargs.get('invitation_id')
+            if not invitation_id:
+                return Response({'status': 'Invitation ID is required'}, status=status.HTTP_400_BAD_REQUEST)
+
+            try:
+                invitation = Invitation.objects.get(id=invitation_id, company=company)
+                if invitation.accepted:
+                    return Response({'status': 'Invitation has already been accepted'}, status=status.HTTP_400_BAD_REQUEST)
+                if invitation.invited_by != request.user:
+                    return Response({'status': 'Permission denied'}, status=status.HTTP_403_FORBIDDEN)
+                invitation.delete()
+                return Response({'status': 'Invitation deleted successfully'}, status=status.HTTP_200_OK)
+            except Invitation.DoesNotExist:
+                return Response({'status': 'Invitation does not exist'}, status=status.HTTP_404_NOT_FOUND)
+        except Company.DoesNotExist:
+            return Response({'status': 'Company does not exist'}, status=status.HTTP_404_NOT_FOUND)
+
 
 class CreateCompanyView(generics.CreateAPIView):
     serializer_class = CompanySerializer
