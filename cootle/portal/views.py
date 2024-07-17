@@ -118,41 +118,60 @@ class ResetMappingDataView(APIView):
                 return JsonResponse({'status': 'Permission denied'}, status=403)
             data = self.get_default_data()
 
-            # Clear existing data
-            Category.objects.filter(company=company).delete()
-            DesignEffort.objects.filter(company=company).delete()
-            Mapping.objects.filter(company=company).delete()
+             # Identify default categories, mappings, and design efforts to preserve
+            default_categories = data.get('default_categories', [])
+            default_mappings = data.get('default_mappings', [])
+            default_design_efforts = data.get('default_design_efforts', [])
 
-            # Create default categories
+            preserved_categories = Category.objects.filter(
+                company=company,
+                name__in=[category['name'] for category in default_categories]
+            )
+
+            preserved_mappings = Mapping.objects.filter(
+                company=company,
+                title__in=[mapping['title'] for mapping in default_mappings],
+                description__in=[mapping['description'] for mapping in default_mappings]
+            )
+
+            preserved_design_efforts = DesignEffort.objects.filter(
+                company=company,
+                title__in=[effort['title'] for effort in default_design_efforts],
+                description__in=[effort['description'] for effort in default_design_efforts]
+            )
+
+            # Clear existing data
+            Category.objects.filter(company=company).exclude(id__in=preserved_categories.values_list('id', flat=True)).delete()
+            DesignEffort.objects.filter(company=company).exclude(id__in=preserved_design_efforts.values_list('id', flat=True)).delete()
+            Mapping.objects.filter(company=company).exclude(id__in=preserved_mappings.values_list('id', flat=True)).delete()
+
+            # Create or update default categories
             categories = {}
-            for category_data in data.get('default_categories', []):
-                category = Category.objects.create(
+            for category_data in default_categories:
+                category, created = Category.objects.update_or_create(
                     company=company,
                     name=category_data['name']
                 )
                 categories[category.name] = category
 
-            # Create default design efforts
+            # Create or update default design efforts
             design_efforts = {}
-            for effort_data in data.get('default_design_efforts', []):
-                category_name = effort_data['category']
-                category = categories.get(category_name)
-                if category:
-                    effort = DesignEffort.objects.create(
-                        company=company,
-                        category=category,
-                        title=effort_data['title'],
-                        description=effort_data['description']
-                    )
-                    design_efforts[effort.title] = effort
+            for effort_data in default_design_efforts:
+                effort, created = DesignEffort.objects.update_or_create(
+                    company=company,
+                    title=effort_data['title'],
+                    description=effort_data['description'],
+                    defaults={'category': categories.get(effort_data['category'])}
+                )
+                design_efforts[effort.title] = effort
 
-            # Create default mappings
-            for mapping_data in data.get('default_mappings', []):
-                mapping = Mapping.objects.create(
+            # Create or update default mappings
+            for mapping_data in default_mappings:
+                mapping, created = Mapping.objects.update_or_create(
                     company=company,
                     title=mapping_data['title'],
                     description=mapping_data['description'],
-                    type=mapping_data['type']
+                    defaults={'type': mapping_data['type']}
                 )
                 for effort_title in mapping_data.get('design_efforts', []):
                     effort = design_efforts.get(effort_title)
@@ -164,7 +183,9 @@ class ResetMappingDataView(APIView):
 
         except Company.DoesNotExist:
             return JsonResponse({'status': 'Company does not exist'}, status=404)
-
+        except Exception as e:
+            return JsonResponse({'status': f'An error occurred: {str(e)}'}, status=500)
+        
 class UserRegistrationView(generics.CreateAPIView):
     serializer_class = UserAccessSerializer
     permission_classes = [AllowAny]
