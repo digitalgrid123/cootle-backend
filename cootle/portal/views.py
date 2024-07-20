@@ -123,27 +123,33 @@ class ResetMappingDataView(APIView):
             default_mappings = data.get('default_mappings', [])
             default_design_efforts = data.get('default_design_efforts', [])
 
-            preserved_categories = Category.objects.filter(
-                company=company,
-                name__in=[category['name'] for category in default_categories]
-            )
+            # Preserve existing categories that match default ones
+            existing_categories = Category.objects.filter(company=company)
+            for default_category in default_categories:
+                existing_categories = existing_categories.exclude(
+                    name=default_category['name']
+                )
 
-            preserved_mappings = Mapping.objects.filter(
-                company=company,
-                title__in=[mapping['title'] for mapping in default_mappings],
-                description__in=[mapping['description'] for mapping in default_mappings]
-            )
+            # Preserve existing design efforts that match default ones
+            existing_design_efforts = DesignEffort.objects.filter(company=company)
+            for default_effort in default_design_efforts:
+                existing_design_efforts = existing_design_efforts.exclude(
+                    title=default_effort['title'],
+                    description=default_effort['description']
+                )
 
-            preserved_design_efforts = DesignEffort.objects.filter(
-                company=company,
-                title__in=[effort['title'] for effort in default_design_efforts],
-                description__in=[effort['description'] for effort in default_design_efforts]
-            )
+            # Preserve existing mappings that match default ones
+            existing_mappings = Mapping.objects.filter(company=company)
+            for default_mapping in default_mappings:
+                existing_mappings = existing_mappings.exclude(
+                    title=default_mapping['title'],
+                    description=default_mapping['description']
+                )
 
-            # Clear existing data
-            Category.objects.filter(company=company).exclude(id__in=preserved_categories.values_list('id', flat=True)).delete()
-            DesignEffort.objects.filter(company=company).exclude(id__in=preserved_design_efforts.values_list('id', flat=True)).delete()
-            Mapping.objects.filter(company=company).exclude(id__in=preserved_mappings.values_list('id', flat=True)).delete()
+            # Delete non-matching categories, design efforts, and mappings
+            existing_categories.delete()
+            existing_design_efforts.delete()
+            existing_mappings.delete()
 
             # Create or update default categories
             categories = {}
@@ -1746,6 +1752,38 @@ class ProjectListView(generics.ListAPIView):
             return Response(serializer.data, status=status.HTTP_200_OK)
         except Company.DoesNotExist:
             return Response({'status': 'Company does not exist'}, status=status.HTTP_404_NOT_FOUND)
+
+class DeleteProjectView(generics.DestroyAPIView):
+    permission_classes = [IsAuthenticated]
+
+    @swagger_auto_schema(
+        operation_description="Delete a project",
+        responses={200: "Project deleted successfully."}
+    )
+    def delete(self, request, *args, **kwargs):
+        project_id = request.data.get('project_id')
+        current_company_id = request.session.get('current_company_id')
+        user = request.user
+
+        if not project_id:
+            return Response({'status': 'Project ID is required'}, status=status.HTTP_400_BAD_REQUEST)
+
+        try:
+            project = Project.objects.get(id=project_id)
+            project_company_id = project.company.id
+
+            if str(project_company_id) != str(current_company_id):
+                return Response({'status': 'Permission denied'}, status=status.HTTP_403_FORBIDDEN)
+
+            # Additional membership check
+            if not Membership.objects.filter(company_id=current_company_id, user=user, is_admin=True):
+                return Response({'status': 'Permission denied'}, status=status.HTTP_403_FORBIDDEN)
+            project.delete()
+            return Response({'status': 'Project deleted successfully'}, status=status.HTTP_200_OK)
+        except Project.DoesNotExist:
+            return Response({'status': 'Project does not exist'}, status=status.HTTP_404_NOT_FOUND)
+        except Exception as e:
+            return Response({'status': f'An error occurred: {str(e)}'}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
 class CreatePurposeView(generics.CreateAPIView):
     serializer_class = PurposeSerializer
