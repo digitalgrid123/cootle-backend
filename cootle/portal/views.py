@@ -2217,7 +2217,7 @@ class InsightsValueRatioView(generics.ListAPIView):
                 return Response({'status': 'Permission denied'}, status=status.HTTP_403_FORBIDDEN)
 
             # Filter project efforts based on the specified project and realized status
-            project_efforts = ProjectEffort.objects.filter(project=project, value_status='REA')
+            project_efforts = ProjectEffort.objects.filter(project=project).exclude(value_status='YBC')
 
             if start_date and end_date:
                 try:
@@ -2293,7 +2293,7 @@ class InsightsObjectiveRatioView(generics.ListAPIView):
                 return Response({'status': 'Permission denied'}, status=status.HTTP_403_FORBIDDEN)
 
             # Filter project efforts based on the specified project and realized status
-            project_efforts = ProjectEffort.objects.filter(project=project, value_status='REA')
+            project_efforts = ProjectEffort.objects.filter(project=project).exclude(value_status='YBC')
 
             if start_date and end_date:
                 try:
@@ -2365,7 +2365,9 @@ class InsightsEffortByCategoryCountView(generics.ListAPIView):
                 return Response({'status': 'Permission denied'}, status=status.HTTP_403_FORBIDDEN)
 
             # Filter project efforts based on the specified project and realized status
-            project_efforts = ProjectEffort.objects.filter(project=project, value_status='REA')
+            project_efforts = ProjectEffort.objects.filter(project=project).exclude(value_status='YBC')
+            # total_count = project_efforts.count()
+            # print(total_count)
 
             if start_date and end_date:
                 try:
@@ -2376,14 +2378,16 @@ class InsightsEffortByCategoryCountView(generics.ListAPIView):
                     return Response({'status': 'Invalid date format'}, status=status.HTTP_400_BAD_REQUEST)
 
             # Fetch design efforts associated with project efforts
-            design_efforts = DesignEffort.objects.filter(id__in=project_efforts.values_list('design_effort_id', flat=True))
+            # design_efforts = DesignEffort.objects.filter(id__in=project_efforts.values_list('design_effort_id', flat=True))
+            # print(design_efforts.count())
 
             # Initialize dictionary to hold category counts
             category_counts = {category.name: 0 for category in Category.objects.filter(company=company)}
 
             # Count design efforts based on their categories
-            for design_effort in design_efforts:
-                if design_effort.category.name in category_counts:
+            for project_effort in project_efforts:
+                design_effort = project_effort.design_effort
+                if design_effort and design_effort.category.name in category_counts:
                     category_counts[design_effort.category.name] += 1
 
             return Response(category_counts, status=status.HTTP_200_OK)
@@ -2585,6 +2589,8 @@ class InsightsEffortsOverTimeByCategoryView(generics.ListAPIView):
 
             # Filter project efforts based on the specified project and value status
             project_efforts = ProjectEffort.objects.filter(project=project).exclude(value_status='YBC')
+            total_count = project_efforts.count()
+
 
             # Apply date filtering if provided
             if start_date and end_date:
