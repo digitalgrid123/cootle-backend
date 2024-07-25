@@ -25,7 +25,7 @@ from .models import User, Company, Invitation, Membership, Notification, Categor
 from .serializers import UserSerializer, UserAccessSerializer, UserVerificationSerializer, UserUpdateSerializer, UserAdminUpdateSerializer, MembershipAdminUpdateSerializer, CompanySerializer, InvitationSerializer, InvitationListSerializer, AcceptEmailInvitationSerializer, AcceptInvitationSerializer, NotificationSerializer, CategorySerializer, DesignEffortSerializer, MappingSerializer, ProjectSerializer, PurposeSerializer, ProjectEffortSerializer, ProjectEffortLinkSerializer
 from drf_yasg.utils import swagger_auto_schema
 from drf_yasg import openapi
-from .utils import send_verification_email, send_login_email, send_invitation_email, send_invitation_message
+from .utils import send_verification_email, send_login_email, send_invitation_email, send_invitation_message, get_date_range
 from .admin import assign_company
 from django.db.models.signals import post_save
 from django.dispatch import receiver
@@ -2205,27 +2205,26 @@ class InsightsValueRatioView(generics.ListAPIView):
         if not project_id:
             return Response({'status': 'Project ID is required'}, status=status.HTTP_400_BAD_REQUEST)
 
-        start_date = request.query_params.get('start_date')
-        end_date = request.query_params.get('end_date')
+        period = request.query_params.get('period', 'lifetime').lower()
+        offset = int(request.query_params.get('offset', 0))
+        year = request.query_params.get('year')
 
         try:
+            if year:
+                year = int(year)
+
             company = Company.objects.get(id=current_company_id)
             project = Project.objects.get(id=project_id, company=company)
 
-            # Check if the user is a member of the company
             if not Membership.objects.filter(company=company, user=user).exists():
                 return Response({'status': 'Permission denied'}, status=status.HTTP_403_FORBIDDEN)
 
-            # Filter project efforts based on the specified project and realized status
+            start_date, end_date = get_date_range(period, offset, year)
+
             project_efforts = ProjectEffort.objects.filter(project=project).exclude(value_status='YBC')
 
             if start_date and end_date:
-                try:
-                    start_date = datetime.strptime(start_date, '%Y-%m-%d')
-                    end_date = datetime.strptime(end_date, '%Y-%m-%d')
-                    project_efforts = project_efforts.filter(checked_at__gte=start_date, checked_at__lte=end_date)
-                except ValueError:
-                    return Response({'status': 'Invalid date format'}, status=status.HTTP_400_BAD_REQUEST)
+                project_efforts = project_efforts.filter(checked_at__gte=start_date, checked_at__lte=end_date)
 
              # Initialize dictionary to hold value counts
             value_counts = {value.title: 0 for value in Mapping.objects.filter(company=company, type='VAL')}
@@ -2281,10 +2280,14 @@ class InsightsObjectiveRatioView(generics.ListAPIView):
         if not project_id:
             return Response({'status': 'Project ID is required'}, status=status.HTTP_400_BAD_REQUEST)
         
-        start_date = request.query_params.get('start_date')
-        end_date = request.query_params.get('end_date')
+        period = request.query_params.get('period', 'lifetime').lower()
+        offset = int(request.query_params.get('offset', 0))
+        year = request.query_params.get('year')
 
         try:
+            if year:
+                year = int(year)
+            
             company = Company.objects.get(id=current_company_id)
             project = Project.objects.get(id=project_id, company=company)
 
@@ -2295,13 +2298,10 @@ class InsightsObjectiveRatioView(generics.ListAPIView):
             # Filter project efforts based on the specified project and realized status
             project_efforts = ProjectEffort.objects.filter(project=project).exclude(value_status='YBC')
 
+            start_date, end_date = get_date_range(period, offset, year)
+
             if start_date and end_date:
-                try:
-                    start_date = datetime.strptime(start_date, '%Y-%m-%d')
-                    end_date = datetime.strptime(end_date, '%Y-%m-%d')
-                    project_efforts = project_efforts.filter(checked_at__gte=start_date, checked_at__lte=end_date)
-                except ValueError:
-                    return Response({'status': 'Invalid date format'}, status=status.HTTP_400_BAD_REQUEST)
+                project_efforts = project_efforts.filter(checked_at__gte=start_date, checked_at__lte=end_date)
 
             # Initialize dictionary to hold objective counts
             objective_counts = {objective.title: 0 for objective in Mapping.objects.filter(company=company, type='OBJ')}
@@ -2353,10 +2353,13 @@ class InsightsEffortByCategoryCountView(generics.ListAPIView):
         if not project_id:
             return Response({'status': 'Project ID is required'}, status=status.HTTP_400_BAD_REQUEST)
         
-        start_date = request.query_params.get('start_date')
-        end_date = request.query_params.get('end_date')
+        period = request.query_params.get('period', 'lifetime').lower()
+        offset = int(request.query_params.get('offset', 0))
+        year = request.query_params.get('year')
 
         try:
+            if year:
+                year = int(year)
             company = Company.objects.get(id=current_company_id)
             project = Project.objects.get(id=project_id, company=company)
 
@@ -2369,14 +2372,10 @@ class InsightsEffortByCategoryCountView(generics.ListAPIView):
             # total_count = project_efforts.count()
             # print(total_count)
 
-            if start_date and end_date:
-                try:
-                    start_date = datetime.strptime(start_date, '%Y-%m-%d')
-                    end_date = datetime.strptime(end_date, '%Y-%m-%d')
-                    project_efforts = project_efforts.filter(checked_at__gte=start_date, checked_at__lte=end_date)
-                except ValueError:
-                    return Response({'status': 'Invalid date format'}, status=status.HTTP_400_BAD_REQUEST)
+            start_date, end_date = get_date_range(period, offset, year)
 
+            if start_date and end_date:
+                project_efforts = project_efforts.filter(checked_at__gte=start_date, checked_at__lte=end_date)
             # Fetch design efforts associated with project efforts
             # design_efforts = DesignEffort.objects.filter(id__in=project_efforts.values_list('design_effort_id', flat=True))
             # print(design_efforts.count())
@@ -2419,10 +2418,14 @@ class InsightsLatestValuesView(generics.ListAPIView):
         if not project_id:
             return Response({'status': 'Project ID is required'}, status=status.HTTP_400_BAD_REQUEST)
         
-        start_date = request.query_params.get('start_date')
-        end_date = request.query_params.get('end_date')
-        
+        period = request.query_params.get('period', 'lifetime').lower()
+        offset = int(request.query_params.get('offset', 0))
+        year = request.query_params.get('year')
+
         try:
+            if year:
+                year = int(year)
+            
             company = Company.objects.get(id=current_company_id)
             project = Project.objects.get(id=project_id, company=company)
 
@@ -2433,13 +2436,10 @@ class InsightsLatestValuesView(generics.ListAPIView):
             # Filter project efforts based on the specified project and value status
             project_efforts = ProjectEffort.objects.filter(project=project).exclude(value_status='YBC')
 
+            start_date, end_date = get_date_range(period, offset, year)
+
             if start_date and end_date:
-                try:
-                    start_date = datetime.strptime(start_date, '%Y-%m-%d')
-                    end_date = datetime.strptime(end_date, '%Y-%m-%d')
-                    project_efforts = project_efforts.filter(checked_at__gte=start_date, checked_at__lte=end_date)
-                except ValueError:
-                    return Response({'status': 'Invalid date format'}, status=status.HTTP_400_BAD_REQUEST)
+                project_efforts = project_efforts.filter(checked_at__gte=start_date, checked_at__lte=end_date)
             
             # Filter out project efforts without associated values
             project_efforts_with_values = [
@@ -2498,10 +2498,14 @@ class InsightsLatestObjectivesView(generics.ListAPIView):
         if not project_id:
             return Response({'status': 'Project ID is required'}, status=status.HTTP_400_BAD_REQUEST)
         
-        start_date = request.query_params.get('start_date')
-        end_date = request.query_params.get('end_date')
-        
+        period = request.query_params.get('period', 'lifetime').lower()
+        offset = int(request.query_params.get('offset', 0))
+        year = request.query_params.get('year')
+
         try:
+            if year:
+                year = int(year)
+            
             company = Company.objects.get(id=current_company_id)
             project = Project.objects.get(id=project_id, company=company)
 
@@ -2512,13 +2516,10 @@ class InsightsLatestObjectivesView(generics.ListAPIView):
             # Filter project efforts based on the specified project and value status
             project_efforts = ProjectEffort.objects.filter(project=project).exclude(value_status='YBC')
 
+            start_date, end_date = get_date_range(period, offset, year)
+
             if start_date and end_date:
-                try:
-                    start_date = datetime.strptime(start_date, '%Y-%m-%d')
-                    end_date = datetime.strptime(end_date, '%Y-%m-%d')
-                    project_efforts = project_efforts.filter(checked_at__gte=start_date, checked_at__lte=end_date)
-                except ValueError:
-                    return Response({'status': 'Invalid date format'}, status=status.HTTP_400_BAD_REQUEST)
+                project_efforts = project_efforts.filter(checked_at__gte=start_date, checked_at__lte=end_date)
             
             # Filter out project efforts without associated objectives
             project_efforts_with_objectives = [
@@ -2569,9 +2570,7 @@ class InsightsEffortsOverTimeByCategoryView(generics.ListAPIView):
     def get(self, request, *args, **kwargs):
         current_company_id = request.session.get('current_company_id')
         user = request.user
-        start_date = request.query_params.get('start_date')
-        end_date = request.query_params.get('end_date')
-
+        
         if not current_company_id:
             return Response({'status': 'No company selected'}, status=status.HTTP_400_BAD_REQUEST)
 
@@ -2579,7 +2578,14 @@ class InsightsEffortsOverTimeByCategoryView(generics.ListAPIView):
         if not project_id:
             return Response({'status': 'Project ID is required'}, status=status.HTTP_400_BAD_REQUEST)
 
+        period = request.query_params.get('period', 'lifetime').lower()
+        offset = int(request.query_params.get('offset', 0))
+        year = request.query_params.get('year')
+
         try:
+            if year:
+                year = int(year)
+            
             company = Company.objects.get(id=current_company_id)
             project = Project.objects.get(id=project_id, company=company)
 
@@ -2592,14 +2598,10 @@ class InsightsEffortsOverTimeByCategoryView(generics.ListAPIView):
             total_count = project_efforts.count()
 
 
-            # Apply date filtering if provided
+            start_date, end_date = get_date_range(period, offset, year)
+
             if start_date and end_date:
-                try:
-                    start_date = parse_date(start_date)
-                    end_date = parse_date(end_date)
-                    project_efforts = project_efforts.filter(checked_at__gte=start_date, checked_at__lte=end_date)
-                except ValueError:
-                    return Response({'status': 'Invalid date format'}, status=status.HTTP_400_BAD_REQUEST)
+                project_efforts = project_efforts.filter(checked_at__gte=start_date, checked_at__lte=end_date)
 
             # Aggregate efforts count by project category and date
             efforts_over_time = project_efforts.values('checked_at', 'design_effort__category__name') \

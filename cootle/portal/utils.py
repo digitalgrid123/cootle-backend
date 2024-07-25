@@ -2,6 +2,9 @@ from django.core.mail import send_mail, EmailMessage
 from django.conf import settings
 from email.mime.image import MIMEImage
 from django.template.loader import render_to_string
+from datetime import datetime, timedelta
+from dateutil.relativedelta import relativedelta
+from django.utils import timezone
 import os
 import json
 from pathlib import Path
@@ -139,3 +142,36 @@ def load_default_mappings(company):
                         print(f"Design effort '{effort_title}' does not exist for the company '{company}'.")
 
             mapping.save()
+
+
+def get_date_range(period, offset=0, year=None):
+        now = timezone.now()
+        if year:
+            if year != timezone.now().year:
+                now = datetime(year=year, month=1, day=1)
+            else:
+                now = datetime(year=year, month=now.month, day=now.day)
+
+        if period == 'weekly':
+            # Calculate the start of the week for the provided date
+            start_of_week = now - timedelta(days=now.weekday())
+            # Adjust based on the offset
+            start_date = start_of_week - timedelta(weeks=offset)
+            end_date = start_date + timedelta(days=6)
+        elif period == 'monthly':
+            # Calculate the start of the month for the provided date
+            start_of_month = now.replace(day=1)
+            # Adjust based on the offset
+            start_date = start_of_month - relativedelta(months=offset)
+            end_date = (start_date + relativedelta(months=1)) - timedelta(days=1)
+        elif period == 'quarterly':
+            # Calculate the current quarter and start of the quarter for the provided date
+            current_quarter = (now.month - 1) // 3 + 1
+            start_of_quarter = datetime(now.year, 3 * current_quarter - 2, 1)
+            # Adjust based on the offset
+            start_date = start_of_quarter - relativedelta(months=3 * offset)
+            end_date = (start_date + relativedelta(months=3)) - timedelta(days=1)
+        else:
+            start_date = None
+            end_date = None
+        return start_date, end_date
