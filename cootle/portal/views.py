@@ -1754,6 +1754,39 @@ class ProjectListView(generics.ListAPIView):
         except Company.DoesNotExist:
             return Response({'status': 'Company does not exist'}, status=status.HTTP_404_NOT_FOUND)
 
+class EditProjectView(generics.UpdateAPIView):
+    permission_classes = [IsAuthenticated]
+
+    @swagger_auto_schema(
+        operation_description="Edit the project",
+        responses={200: "Project successfully edited"}
+    )
+    def patch(self, request, *args, **kwargs):
+        project_id = request.data.get('project_id')
+        if not project_id:
+            return Response({'status': 'Project ID is required'}, status=status.HTTP_400_BAD_REQUEST)
+
+        try:
+            project = Project.objects.get(id=project_id)
+            current_company_id = request.session.get('current_company_id')
+            user = request.user
+
+            if not current_company_id or str(project.company.id) != str(current_company_id):
+                return Response({'status': 'Permission denied'}, status=status.HTTP_403_FORBIDDEN)
+
+            # Additional membership check
+            if not Membership.objects.filter(company_id=current_company_id, user=user, is_admin=True):
+                return Response({'status': 'Permission denied'}, status=status.HTTP_403_FORBIDDEN)
+            
+            serializer = ProjectSerializer(project, data=request.data, partial=True)
+            serializer.is_valid(raise_exception=True)
+            serializer.save()
+            return Response({'status': 'Project successfully edited'}, status=status.HTTP_200_OK)
+        except Project.DoesNotExist:
+            return Response({'status': 'Project does not exist'}, status=status.HTTP_404_NOT_FOUND)
+        
+
+
 class DeleteProjectView(generics.DestroyAPIView):
     permission_classes = [IsAuthenticated]
 
@@ -2221,7 +2254,7 @@ class InsightsValueRatioView(generics.ListAPIView):
 
             start_date, end_date = get_date_range(period, offset, year)
 
-            project_efforts = ProjectEffort.objects.filter(project=project).exclude(value_status='YBC')
+            project_efforts = ProjectEffort.objects.filter(project=project).exclude(value_status__in=['YBC', 'UCH'])
 
             if start_date and end_date:
                 project_efforts = project_efforts.filter(checked_at__gte=start_date, checked_at__lte=end_date)
@@ -2296,7 +2329,7 @@ class InsightsObjectiveRatioView(generics.ListAPIView):
                 return Response({'status': 'Permission denied'}, status=status.HTTP_403_FORBIDDEN)
 
             # Filter project efforts based on the specified project and realized status
-            project_efforts = ProjectEffort.objects.filter(project=project).exclude(value_status='YBC')
+            project_efforts = ProjectEffort.objects.filter(project=project).exclude(value_status__in=['YBC', 'UCH'])
 
             start_date, end_date = get_date_range(period, offset, year)
 
@@ -2368,7 +2401,7 @@ class InsightsEffortByCategoryCountView(generics.ListAPIView):
                 return Response({'status': 'Permission denied'}, status=status.HTTP_403_FORBIDDEN)
 
             # Filter project efforts based on the specified project and realized status
-            project_efforts = ProjectEffort.objects.filter(project=project).exclude(value_status='YBC')
+            project_efforts = ProjectEffort.objects.filter(project=project).exclude(value_status__in=['YBC', 'UCH'])
             # total_count = project_efforts.count()
             # print(total_count)
 
@@ -2434,7 +2467,7 @@ class InsightsLatestValuesView(generics.ListAPIView):
                 return Response({'status': 'Permission denied'}, status=status.HTTP_403_FORBIDDEN)
             
             # Filter project efforts based on the specified project and value status
-            project_efforts = ProjectEffort.objects.filter(project=project).exclude(value_status='YBC')
+            project_efforts = ProjectEffort.objects.filter(project=project).exclude(value_status__in=['YBC', 'UCH'])
 
             start_date, end_date = get_date_range(period, offset, year)
 
@@ -2514,7 +2547,7 @@ class InsightsLatestObjectivesView(generics.ListAPIView):
                 return Response({'status': 'Permission denied'}, status=status.HTTP_403_FORBIDDEN)
             
             # Filter project efforts based on the specified project and value status
-            project_efforts = ProjectEffort.objects.filter(project=project).exclude(value_status='YBC')
+            project_efforts = ProjectEffort.objects.filter(project=project).exclude(value_status__in=['YBC', 'UCH'])
 
             start_date, end_date = get_date_range(period, offset, year)
 
@@ -2594,7 +2627,7 @@ class InsightsEffortsOverTimeByCategoryView(generics.ListAPIView):
                 return Response({'status': 'Permission denied'}, status=status.HTTP_403_FORBIDDEN)
 
             # Filter project efforts based on the specified project and value status
-            project_efforts = ProjectEffort.objects.filter(project=project).exclude(value_status='YBC')
+            project_efforts = ProjectEffort.objects.filter(project=project).exclude(value_status__in=['YBC', 'UCH'])
             total_count = project_efforts.count()
 
 
