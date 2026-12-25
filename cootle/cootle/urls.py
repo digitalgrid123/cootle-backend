@@ -18,13 +18,22 @@ from django.conf import settings
 from django.contrib import admin
 from django.urls import include, path
 from django.conf.urls.static import static
-from django.http import HttpResponse
+from django.http import HttpResponse, JsonResponse
 
 
 def healthz(request):
     return HttpResponse('ok')
 
+
+def home(request):
+    return JsonResponse({
+        'name': 'Cootle API',
+        'status': 'running',
+        'docs': {'swagger': '/portal/swagger/', 'redoc': '/portal/redoc/'},
+    })
+
 urlpatterns = [
+    path('', home),
     path('healthz', healthz),
     path('admin/', admin.site.urls),
     path('portal/', include('portal.urls'))
