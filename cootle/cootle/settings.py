@@ -12,6 +12,7 @@ from pathlib import Path
 import environ
 import os
 from datetime import timedelta
+import dj_database_url
 
 # Initialize environment variables
 env = environ.Env(
@@ -37,10 +38,18 @@ SECRET_KEY = env('SECRET_KEY')
 DEBUG = env('DEBUG')
 
 ALLOWED_HOSTS = ["devmeharris.xyz","146.190.208.132", DOMAIN_NAME, 'www.' + DOMAIN_NAME, 'localhost', '127.0.0.1']
+ALLOWED_HOSTS += env.list('ALLOWED_HOSTS', default=[])
+# Render sets this automatically to the service's *.onrender.com hostname
+RENDER_EXTERNAL_HOSTNAME = os.environ.get('RENDER_EXTERNAL_HOSTNAME')
+if RENDER_EXTERNAL_HOSTNAME:
+    ALLOWED_HOSTS.append(RENDER_EXTERNAL_HOSTNAME)
 
 # Application definition
 
+CLOUDINARY_URL = env('CLOUDINARY_URL', default='')
+
 INSTALLED_APPS = [
+    'daphne',
     'django.contrib.admin',
     'django.contrib.auth',
     'django.contrib.contenttypes',
@@ -56,10 +65,13 @@ INSTALLED_APPS = [
     'channels',
     'corsheaders',
 ]
+if CLOUDINARY_URL:
+    INSTALLED_APPS += ['cloudinary_storage', 'cloudinary']
 
 MIDDLEWARE = [
     'corsheaders.middleware.CorsMiddleware',
     'django.middleware.security.SecurityMiddleware',
+    'whitenoise.middleware.WhiteNoiseMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
@@ -74,6 +86,7 @@ CORS_ALLOWED_ORIGINS = [
     "http://" + DOMAIN_NAME,
     "https://www." + DOMAIN_NAME,
 ]
+CORS_ALLOWED_ORIGINS += env.list('CORS_ALLOWED_ORIGINS', default=[])
 
 CORS_ALLOW_CREDENTIALS = True
 
@@ -83,6 +96,7 @@ CSRF_TRUSTED_ORIGINS = [
     "http://" + DOMAIN_NAME,
     "https://www." + DOMAIN_NAME,
 ]
+CSRF_TRUSTED_ORIGINS += env.list('CSRF_TRUSTED_ORIGINS', default=[])
 
 REST_FRAMEWORK = {
     'DEFAULT_AUTHENTICATION_CLASSES': [
@@ -125,11 +139,19 @@ TEMPLATES = [
 ]
 
 WSGI_APPLICATION = 'cootle.wsgi.application'
+ASGI_APPLICATION = 'cootle.asgi.application'
 
 # Database
 # https://docs.djangoproject.com/en/5.0/ref/settings/#databases
 
-DATABASES = {
+# On Render, set DATABASE_URL (e.g. a Neon PostgreSQL URL).
+# Locally, the DATABASE_* variables below (MySQL) are used instead.
+if env('DATABASE_URL', default=''):
+    DATABASES = {
+        'default': dj_database_url.parse(env('DATABASE_URL'), conn_max_age=600, ssl_require=True)
+    }
+else:
+  DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.mysql',
         'NAME': env('DATABASE_NAME'),
@@ -179,6 +201,18 @@ MEDIA_URL = '/media/'
 MEDIA_ROOT = os.path.join(BASE_DIR, 'media')
 STATIC_ROOT = os.path.join(BASE_DIR, 'staticfiles')
 
+STORAGES = {
+    "default": {
+        "BACKEND": "cloudinary_storage.storage.MediaCloudinaryStorage" if CLOUDINARY_URL
+        else "django.core.files.storage.FileSystemStorage",
+    },
+    "staticfiles": {
+        "BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage",
+    },
+}
+if CLOUDINARY_URL:
+    CLOUDINARY_STORAGE = {'CLOUDINARY_URL': CLOUDINARY_URL}
+
 # Default primary key field type
 # https://docs.djangoproject.com/en/5.0/ref/settings/#default-auto-field
 
@@ -199,7 +233,7 @@ SESSION_COOKIE_AGE = 1209600  # Two weeks, in seconds
 SESSION_SAVE_EVERY_REQUEST = False
 SESSION_EXPIRE_AT_BROWSER_CLOSE = False
 SESSION_COOKIE_SAMESITE = 'None'
-SESSION_COOKIE_SECURE = False
+SESSION_COOKIE_SECURE = not DEBUG
 
 CSRF_COOKIE_SAMESITE = 'None'
-CSRF_COOKIE_SECURE = False
+CSRF_COOKIE_SECURE = not DEBUG
