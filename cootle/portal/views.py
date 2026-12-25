@@ -464,6 +464,57 @@ class AdminToMemberView(generics.UpdateAPIView):
         except Exception as e:
             return Response({'status': f'An error occurred: {str(e)}'}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
+def _delete_file(field):
+    """Delete an uploaded file (local or Cloudinary); never block account deletion on it."""
+    if field:
+        try:
+            field.delete(save=False)
+        except Exception:
+            logger.exception('Could not delete file %s', getattr(field, 'name', field))
+
+
+class DeleteAccountView(APIView):
+    permission_classes = [IsAuthenticated]
+    CONFIRMATION = 'DELETE'
+
+    @swagger_auto_schema(
+        operation_description=(
+            "Permanently delete the logged-in user's account. Also deletes every company "
+            "the user owns (with all its data and members' access), the user's memberships, "
+            "notifications, purposes, project efforts, pending invitations to their email and "
+            "uploaded images. This cannot be undone. Body must contain {\"confirmation\": \"DELETE\"}."
+        ),
+        request_body=openapi.Schema(
+            type=openapi.TYPE_OBJECT,
+            required=['confirmation'],
+            properties={'confirmation': openapi.Schema(type=openapi.TYPE_STRING, example='DELETE')},
+        ),
+        responses={200: "Account permanently deleted.", 400: "Missing or wrong confirmation."}
+    )
+    def delete(self, request, *args, **kwargs):
+        if request.data.get('confirmation') != self.CONFIRMATION:
+            return Response({'status': 'Type DELETE to confirm permanent account deletion'},
+                            status=status.HTTP_400_BAD_REQUEST)
+
+        user = request.user
+        owned_companies = list(Company.objects.filter(membership__user=user, membership__is_owner=True).distinct())
+
+        with transaction.atomic():
+            # Keep other people's efforts that this user only reviewed.
+            ProjectEffort.objects.filter(checked_by=user).exclude(user=user).update(checked_by=None)
+            Invitation.objects.filter(email__iexact=user.email).delete()
+            for company in owned_companies:
+                logo = company.logo
+                company.delete()  # cascades to memberships, projects, efforts, mappings, invitations...
+                _delete_file(logo)
+            profile_pic = user.profile_pic
+            user.delete()  # cascades to memberships, notifications, purposes, efforts, sent invitations
+            _delete_file(profile_pic)
+
+        request.session.flush()
+        return Response({'status': 'Your account has been permanently deleted'}, status=status.HTTP_200_OK)
+
+
 class UserInfoView(generics.GenericAPIView):
     serializer_class = UserSerializer
     permission_classes = [IsAuthenticated]
