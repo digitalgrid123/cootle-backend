@@ -31,9 +31,31 @@ class UserVerificationSerializer(serializers.ModelSerializer):
         }
 
 class UserUpdateSerializer(serializers.ModelSerializer):
+    fullname = serializers.CharField(max_length=100, trim_whitespace=True,
+                                     error_messages={'blank': 'Please enter your name.',
+                                                     'max_length': 'Name must be 100 characters or fewer.'})
+
     class Meta:
         model = User
         fields = ['fullname', 'profile_pic']
+
+    def validate_fullname(self, value):
+        value = ' '.join(value.split())  # collapse repeated / trailing spaces
+        if not value:
+            raise serializers.ValidationError('Please enter your name.')
+        return value
+
+    def update(self, instance, validated_data):
+        # Delete the previous picture (local or Cloudinary) when it is replaced or removed.
+        if 'profile_pic' in validated_data:
+            old = instance.profile_pic
+            new = validated_data['profile_pic']
+            if old and (not new or old.name != getattr(new, 'name', None)):
+                try:
+                    old.delete(save=False)
+                except Exception:
+                    pass
+        return super().update(instance, validated_data)
 
 class UserAdminUpdateSerializer(serializers.ModelSerializer):
     class Meta:

@@ -14,6 +14,8 @@ def _email_context(**extra):
     ctx = {
         'frontend_url': settings.FRONTEND_URL,
         'frontend_host': urlparse(settings.FRONTEND_URL).netloc or settings.FRONTEND_URL,
+        # Email images are served by the frontend (Vercel) from public/assets/images/email/
+        'asset_base': f'{settings.FRONTEND_URL}/assets/images/email',
     }
     ctx.update(extra)
     return ctx
@@ -38,7 +40,7 @@ def send_verification_email(email, code):
     _send_html_email(
         'Your Cootle verification code',
         'emails/verification_code.html',
-        {'code': code},
+        {'code': code, 'action_url': f'{settings.FRONTEND_URL}/signup'},
         f'Welcome to Cootle!\n\nYour verification code is {code}\n\n'
         "If you didn't request this email, you can safely ignore it.",
         email,
@@ -48,7 +50,7 @@ def send_login_email(email, code):
     _send_html_email(
         'Your Cootle login code',
         'emails/login_code.html',
-        {'code': code},
+        {'code': code, 'action_url': f'{settings.FRONTEND_URL}/login'},
         f'Your Cootle login code is {code}\n\n'
         "If you didn't try to log in, you can safely ignore this email.",
         email,

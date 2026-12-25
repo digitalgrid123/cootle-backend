@@ -10,7 +10,7 @@ class User(AbstractUser):
     is_verified = models.BooleanField(default=False)
     is_admin = models.BooleanField(default=False)
     verification_code = models.CharField(max_length=6, blank=True, null=True)
-    fullname = models.CharField(max_length=30, blank=True, null=True)  # Changed TextField to CharField
+    fullname = models.CharField(max_length=100, blank=True, null=True)
     profile_pic = models.ImageField(upload_to='images/profile-pics/', blank=True, null=True)
     is_owner = models.BooleanField(default=False)
 

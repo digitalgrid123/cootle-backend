@@ -1,39 +1,53 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" xmlns="http://www.w3.org/1999/xhtml">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="color-scheme" content="light only">
+  <meta name="supported-color-schemes" content="light only">
   <title>{% block title %}Cootle{% endblock %}</title>
+  <style>
+    @font-face { font-family: 'OpenRunde'; font-weight: 400; src: url('{{ frontend_url }}/assets/fonts/OpenRunde-Regular.woff2') format('woff2'); }
+    @font-face { font-family: 'OpenRunde'; font-weight: 500; src: url('{{ frontend_url }}/assets/fonts/OpenRunde-Medium.woff2') format('woff2'); }
+    @font-face { font-family: 'OpenRunde'; font-weight: 600; src: url('{{ frontend_url }}/assets/fonts/OpenRunde-Semibold.woff2') format('woff2'); }
+    @font-face { font-family: 'OpenRunde'; font-weight: 700; src: url('{{ frontend_url }}/assets/fonts/OpenRunde-Bold.woff2') format('woff2'); }
+    body, table, td, a, p, h1 { font-family: 'OpenRunde', 'Inter', 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; }
+    a.ct-btn:hover { opacity: 0.9; }
+    a.ct-link:hover { text-decoration: underline !important; }
+    @media only screen and (max-width: 520px) {
+      .ct-card { padding: 28px 22px 32px !important; }
+      .ct-heading { font-size: 34px !important; line-height: 40px !important; }
+      .ct-code { font-size: 28px !important; letter-spacing: 8px !important; }
+    }
+  </style>
 </head>
-<body style="margin:0;padding:0;background-color:#f0e5fb;font-family:Inter,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#1a072c;">
-  <span style="display:none;max-height:0;overflow:hidden;opacity:0;">{% block preheader %}{% endblock %}</span>
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#f0e5fb;background-image:linear-gradient(135deg,#d9c8ec 0%,#f0e5fb 50%,#f6e4e6 100%);">
+<body style="margin:0;padding:0;background-color:#d9cdea;">
+  <div style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent;">{% block preheader %}{% endblock %}&#8199;&#65279;&#847;&#8199;&#65279;&#847;&#8199;&#65279;&#847;&#8199;&#65279;&#847;</div>
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#d9cdea"
+         background="{{ asset_base }}/email-bg.jpg"
+         style="background-color:#d9cdea;background-image:url('{{ asset_base }}/email-bg.jpg');background-size:cover;background-position:center;background-repeat:no-repeat;">
     <tr>
-      <td align="center" style="padding:40px 16px;">
-        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:520px;">
-          <!-- Brand -->
+      <td align="center" style="padding:44px 16px 40px;">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:480px;">
+          <!-- Logo (same wordmark as the site navbar) -->
           <tr>
-            <td align="center" style="padding-bottom:24px;">
-              <table role="presentation" cellpadding="0" cellspacing="0" border="0">
-                <tr>
-                  <td width="40" height="40" align="center" valign="middle" style="background-color:#4b2a91;border-radius:10px;color:#ffffff;font-size:24px;font-weight:800;line-height:40px;">t</td>
-                  <td style="padding-left:10px;font-size:22px;font-weight:700;color:#1a072c;letter-spacing:-0.3px;">Cootle</td>
-                </tr>
-              </table>
+            <td align="center" style="padding-bottom:28px;">
+              <a href="{{ frontend_url }}" target="_blank" style="text-decoration:none;">
+                <img src="{{ asset_base }}/cootle-logo.png" width="132" height="33" alt="cootle"
+                     style="display:block;width:132px;height:auto;border:0;outline:none;color:#1a072c;font-size:26px;font-weight:700;">
+              </a>
             </td>
           </tr>
-          <!-- Card -->
+          <!-- Card (matches .verify-box) -->
           <tr>
-            <td style="background-color:#faf6fe;border-radius:24px;padding:40px 36px;box-shadow:0 8px 30px rgba(26,7,44,0.08);">
+            <td class="ct-card" bgcolor="#faf6fe" style="background-color:#faf6fe;border-radius:24px;padding:32px 48px 40px;">
               {% block content %}{% endblock %}
             </td>
           </tr>
           <!-- Footer -->
           <tr>
-            <td align="center" style="padding:24px 12px 0;font-size:12px;line-height:18px;color:#483956;">
-              {% block footer_note %}If you didn't request this email, you can safely ignore it.{% endblock %}<br>
-              &copy; Cootle &middot; <a href="{{ frontend_url }}" style="color:#6247aa;text-decoration:underline;">{{ frontend_host }}</a>
+            <td align="center" style="padding:22px 12px 0;font-size:11px;line-height:16px;color:#1a072cb2;color:rgba(26,7,44,0.7);">
+              &copy; Cootle &middot; <a class="ct-link" href="{{ frontend_url }}" target="_blank" style="color:#1a072c;text-decoration:none;">{{ frontend_host }}</a>
             </td>
           </tr>
         </table>

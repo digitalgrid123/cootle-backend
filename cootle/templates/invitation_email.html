@@ -2,6 +2,7 @@
 {% block title %}Invitation to join {{ company_name }}{% endblock %}
 {% block preheader %}You've been invited to join {{ company_name }} on Cootle{% endblock %}
 {% block content %}
-  {% with intro="Your team uses Cootle to plan design effort and track the value it creates. Create your free account to accept the invitation." action_label="Accept invitation" %}{% include "emails/_invite.html" %}{% endwith %}
+  {% include "emails/_invite_body.html" with pigeon_text="A messenger-pigeon just landed with your invitation! Create your free account to join the team." %}
+  {% include "emails/_button.html" with action_label="Accept invitation" %}
+  {% include "emails/_note.html" with note="Weren't expecting this invitation? You can safely ignore this email." %}
 {% endblock %}
-{% block footer_note %}Weren't expecting this invitation? You can safely ignore this email.{% endblock %}

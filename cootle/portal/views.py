@@ -366,10 +366,14 @@ class UserUpdateView(generics.UpdateAPIView):
         responses={200: "User updated successfully."}
     )
     def put(self, request, *args, **kwargs):
-        serializer = self.get_serializer(request.user, data=request.data)
-        serializer.is_valid(raise_exception=True)
+        serializer = self.get_serializer(request.user, data=request.data, partial=True)
+        if not serializer.is_valid():
+            first_error = next(iter(serializer.errors.values()))[0]
+            return Response({'status': str(first_error), 'errors': serializer.errors},
+                            status=status.HTTP_400_BAD_REQUEST)
         serializer.save()
-        return Response({'status': 'User updated successfully'}, status=status.HTTP_200_OK)
+        return Response({'status': 'Profile updated successfully', 'user': UserSerializer(request.user).data},
+                        status=status.HTTP_200_OK)
 
 
 class MemberToAdminView(generics.UpdateAPIView):
