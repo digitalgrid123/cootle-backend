@@ -1,3 +1,5 @@
+import logging
+logger = logging.getLogger('portal')
 import json
 from pathlib import Path
 from django.shortcuts import render, get_object_or_404
@@ -212,7 +214,12 @@ class UserRegistrationView(generics.CreateAPIView):
 
         # New user, or an earlier sign-up that was never verified: (re)send a code.
         code = user.generate_verification_code()
-        send_verification_email(email, code)
+        try:
+            send_verification_email(email, code)
+        except Exception:
+            logger.exception('Could not send verification email to %s', email)
+            return Response({'status': 'Could not send the verification email. Please try again later.'},
+                            status=status.HTTP_503_SERVICE_UNAVAILABLE)
 
         return Response({'status': 'Verification code sent to your email'}, status=status.HTTP_201_CREATED)
 
@@ -282,7 +289,12 @@ class UserLoginView(generics.GenericAPIView):
             if user.is_verified:
 
                 code = user.generate_verification_code()
-                send_login_email(email, code)
+                try:
+                    send_login_email(email, code)
+                except Exception:
+                    logger.exception('Could not send login email to %s', email)
+                    return Response({'status': 'Could not send the login email. Please try again later.'},
+                                    status=status.HTTP_503_SERVICE_UNAVAILABLE)
 
                 return Response({'status': 'Login code sent to your email'}, status=status.HTTP_200_OK)
             else:

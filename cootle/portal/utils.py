@@ -10,6 +10,13 @@ import json
 from pathlib import Path
 from .models import Company, Mapping, DesignEffort, Category
 
+def _local_logo_path(logo):
+    """Return True if the logo is a file on local disk (not on cloud storage)."""
+    try:
+        return os.path.isfile(logo.path)
+    except (NotImplementedError, ValueError):
+        return False
+
 def send_verification_email(email, code):
     subject = 'Your Verification Code'
     message = f'Your verification code is {code}'
@@ -26,7 +33,7 @@ def send_login_email(email, code):
 
 def send_invitation_email(invitation):
     subject = 'You are invited to join a company'
-    frontend_url = 'http://localhost:3000/signup'
+    frontend_url = f'{settings.FRONTEND_URL}/signup'
     message = render_to_string('invitation_email.html', {
         'frontend_url': frontend_url,
         'company_name': invitation.company.name,
@@ -40,7 +47,7 @@ def send_invitation_email(invitation):
     email.content_subtype = 'html'  # Set the content to HTML
 
     # Attach the company logo if it exists and is accessible
-    if invitation.company.logo and os.path.isfile(invitation.company.logo.path):
+    if invitation.company.logo and _local_logo_path(invitation.company.logo):
         try:
             with open(invitation.company.logo.path, 'rb') as logo:
                 mime_logo = MIMEImage(logo.read())
@@ -66,7 +73,7 @@ def send_invitation_message(invitation):
     email.content_subtype = 'html'  # Set the content to HTML
 
     # Attach the company logo if it exists and is accessible
-    if invitation.company.logo and os.path.isfile(invitation.company.logo.path):
+    if invitation.company.logo and _local_logo_path(invitation.company.logo):
         try:
             with open(invitation.company.logo.path, 'rb') as logo:
                 mime_logo = MIMEImage(logo.read())

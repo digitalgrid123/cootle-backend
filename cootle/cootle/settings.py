@@ -225,6 +225,25 @@ EMAIL_PORT = env('EMAIL_PORT')
 EMAIL_USE_TLS = env('EMAIL_USE_TLS')
 EMAIL_HOST_USER = env('EMAIL_HOST_USER')
 EMAIL_HOST_PASSWORD = env('EMAIL_HOST_PASSWORD')
+# Never let a stuck mail server hang a request.
+EMAIL_TIMEOUT = 15
+DEFAULT_FROM_EMAIL = EMAIL_HOST_USER
+EMAIL_SENDER_NAME = env('EMAIL_SENDER_NAME', default='Cootle')
+
+# On Render (SMTP ports blocked on the free plan) send through Brevo's HTTPS API.
+BREVO_API_KEY = env('BREVO_API_KEY', default='')
+if BREVO_API_KEY:
+    EMAIL_BACKEND = 'portal.brevo_backend.BrevoEmailBackend'
+
+# Used in links inside emails (e.g. invitations).
+FRONTEND_URL = env('FRONTEND_URL', default='https://cootle.vercel.app').rstrip('/')
+
+LOGGING = {
+    'version': 1,
+    'disable_existing_loggers': False,
+    'handlers': {'console': {'class': 'logging.StreamHandler'}},
+    'loggers': {'portal': {'handlers': ['console'], 'level': 'INFO'}},
+}
 
 # Session settings
 SESSION_ENGINE = 'django.contrib.sessions.backends.db'
