@@ -1,6 +1,5 @@
-from django.core.mail import send_mail, EmailMessage
+from django.core.mail import EmailMultiAlternatives
 from django.conf import settings
-from email.mime.image import MIMEImage
 from django.template.loader import render_to_string
 from datetime import datetime, timedelta
 from dateutil.relativedelta import relativedelta
@@ -10,78 +9,76 @@ import json
 from pathlib import Path
 from .models import Company, Mapping, DesignEffort, Category
 
-def _local_logo_path(logo):
-    """Return True if the logo is a file on local disk (not on cloud storage)."""
-    try:
-        return os.path.isfile(logo.path)
-    except (NotImplementedError, ValueError):
-        return False
+def _email_context(**extra):
+    from urllib.parse import urlparse
+    ctx = {
+        'frontend_url': settings.FRONTEND_URL,
+        'frontend_host': urlparse(settings.FRONTEND_URL).netloc or settings.FRONTEND_URL,
+    }
+    ctx.update(extra)
+    return ctx
 
-def send_verification_email(email, code):
-    subject = 'Your Verification Code'
-    message = f'Your verification code is {code}'
-    email_from = settings.EMAIL_HOST_USER
-    recipient_list = [email]
-    send_mail(subject, message, email_from, recipient_list)
-
-def send_login_email(email, code):
-    subject = 'Your Login Code'
-    message = f'Your login code is {code}'
-    email_from = settings.EMAIL_HOST_USER
-    recipient_list = [email]
-    send_mail(subject, message, email_from, recipient_list)
-
-def send_invitation_email(invitation):
-    subject = 'You are invited to join a company'
-    frontend_url = f'{settings.FRONTEND_URL}/signup'
-    message = render_to_string('invitation_email.html', {
-        'frontend_url': frontend_url,
-        'company_name': invitation.company.name,
-        'company_logo_url': invitation.company.logo.url if invitation.company.logo else None
-    })
-    
-    from_email = settings.EMAIL_HOST_USER
-    recipient_list = [invitation.email]
-    
-    email = EmailMessage(subject, message, from_email, recipient_list)
-    email.content_subtype = 'html'  # Set the content to HTML
-
-    # Attach the company logo if it exists and is accessible
-    if invitation.company.logo and _local_logo_path(invitation.company.logo):
-        try:
-            with open(invitation.company.logo.path, 'rb') as logo:
-                mime_logo = MIMEImage(logo.read())
-                mime_logo.add_header('Content-ID', '<company_logo>')
-                email.attach(mime_logo)
-        except IOError:
-            # Log an error or handle it as needed
-            pass
-
+def _send_html_email(subject, template, context, text, recipient):
+    html = render_to_string(template, _email_context(**context))
+    email = EmailMultiAlternatives(subject, text, settings.DEFAULT_FROM_EMAIL, [recipient])
+    email.attach_alternative(html, 'text/html')
     email.send()
 
+def _logo_url(company):
+    """Absolute logo URL usable in an email, or None (local /media paths aren't reachable)."""
+    if not company.logo:
+        return None
+    try:
+        url = company.logo.url
+    except ValueError:
+        return None
+    return url if url.startswith('http') else None
+
+def send_verification_email(email, code):
+    _send_html_email(
+        'Your Cootle verification code',
+        'emails/verification_code.html',
+        {'code': code},
+        f'Welcome to Cootle!\n\nYour verification code is {code}\n\n'
+        "If you didn't request this email, you can safely ignore it.",
+        email,
+    )
+
+def send_login_email(email, code):
+    _send_html_email(
+        'Your Cootle login code',
+        'emails/login_code.html',
+        {'code': code},
+        f'Your Cootle login code is {code}\n\n'
+        "If you didn't try to log in, you can safely ignore this email.",
+        email,
+    )
+
+def send_invitation_email(invitation):
+    company = invitation.company
+    action_url = f'{settings.FRONTEND_URL}/signup'
+    _send_html_email(
+        f"You're invited to join {company.name} on Cootle",
+        'invitation_email.html',
+        {'company_name': company.name, 'company_logo_url': _logo_url(company), 'action_url': action_url},
+        f"You've been invited to join {company.name} on Cootle.\n\n"
+        f'Create your account to accept the invitation: {action_url}',
+        invitation.email,
+    )
+
 def send_invitation_message(invitation):
-    subject = 'You were invited to join a company'
-    message = render_to_string('invitation_message.html', {
-        'company_name': invitation.company.name,
-        'company_logo_url': invitation.company.logo.url if invitation.company.logo else None
-    })
+    company = invitation.company
+    action_url = f'{settings.FRONTEND_URL}/login'
+    _send_html_email(
+        f"You're invited to join {company.name} on Cootle",
+        'invitation_message.html',
+        {'company_name': company.name, 'company_logo_url': _logo_url(company), 'action_url': action_url},
+        f"You've been invited to join {company.name} on Cootle.\n\n"
+        f'Log in to accept or decline the invitation: {action_url}',
+        invitation.email,
+    )
 
-    from_email = settings.EMAIL_HOST_USER
-    recipient_list = [invitation.email]
 
-    email = EmailMessage(subject, message, from_email, recipient_list)
-    email.content_subtype = 'html'  # Set the content to HTML
-
-    # Attach the company logo if it exists and is accessible
-    if invitation.company.logo and _local_logo_path(invitation.company.logo):
-        try:
-            with open(invitation.company.logo.path, 'rb') as logo:
-                mime_logo = MIMEImage(logo.read())
-                mime_logo.add_header('Content-ID', '<company_logo>')
-                email.attach(mime_logo)
-        except IOError:
-            # Log an error or handle it as needed
-            pass
 def load_default_mappings(company):
     """
     Load default mappings from a JSON file and create them in the database if they do not exist.

@@ -1,17 +1,7 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Invitation</title>
-</head>
-<body>
-    <h1>Invitation to join {{ company_name }}</h1>
-    <p>Click the link below to accept the invitation:</p>
-    <p><a href="{{ frontend_url }}">Accept Invitation</a></p>
-    <p>We look forward to having you with us!</p>
-    {% if company_logo_url %}
-        <img src="cid:company_logo" alt="{{ company_name }} Logo" style="width:200px; height:auto;">
-    {% endif %}
-</body>
-</html>
+{% extends "emails/base.html" %}
+{% block title %}Invitation to join {{ company_name }}{% endblock %}
+{% block preheader %}You've been invited to join {{ company_name }} on Cootle{% endblock %}
+{% block content %}
+  {% with intro="Your team uses Cootle to plan design effort and track the value it creates. Create your free account to accept the invitation." action_label="Accept invitation" %}{% include "emails/_invite.html" %}{% endwith %}
+{% endblock %}
+{% block footer_note %}Weren't expecting this invitation? You can safely ignore this email.{% endblock %}

@@ -1,0 +1,9 @@
+{% extends "emails/base.html" %}
+{% block title %}Your verification code{% endblock %}
+{% block preheader %}Your Cootle verification code is {{ code }}{% endblock %}
+{% block content %}
+  <h1 style="margin:0 0 12px;font-size:28px;line-height:34px;font-weight:800;color:#1a072c;text-align:center;">Welcome to Cootle</h1>
+  <p style="margin:0;font-size:15px;line-height:24px;color:#483956;text-align:center;">Use the code below to verify your email address and finish creating your account.</p>
+  {% with code_label="Verification code" %}{% include "emails/_code.html" %}{% endwith %}
+  <p style="margin:0;font-size:13px;line-height:20px;color:#483956;text-align:center;">Enter this code on the sign-up page. For your security, don't share it with anyone.</p>
+{% endblock %}

@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light only">
+  <title>{% block title %}Cootle{% endblock %}</title>
+</head>
+<body style="margin:0;padding:0;background-color:#f0e5fb;font-family:Inter,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#1a072c;">
+  <span style="display:none;max-height:0;overflow:hidden;opacity:0;">{% block preheader %}{% endblock %}</span>
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#f0e5fb;background-image:linear-gradient(135deg,#d9c8ec 0%,#f0e5fb 50%,#f6e4e6 100%);">
+    <tr>
+      <td align="center" style="padding:40px 16px;">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:520px;">
+          <!-- Brand -->
+          <tr>
+            <td align="center" style="padding-bottom:24px;">
+              <table role="presentation" cellpadding="0" cellspacing="0" border="0">
+                <tr>
+                  <td width="40" height="40" align="center" valign="middle" style="background-color:#4b2a91;border-radius:10px;color:#ffffff;font-size:24px;font-weight:800;line-height:40px;">t</td>
+                  <td style="padding-left:10px;font-size:22px;font-weight:700;color:#1a072c;letter-spacing:-0.3px;">Cootle</td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+          <!-- Card -->
+          <tr>
+            <td style="background-color:#faf6fe;border-radius:24px;padding:40px 36px;box-shadow:0 8px 30px rgba(26,7,44,0.08);">
+              {% block content %}{% endblock %}
+            </td>
+          </tr>
+          <!-- Footer -->
+          <tr>
+            <td align="center" style="padding:24px 12px 0;font-size:12px;line-height:18px;color:#483956;">
+              {% block footer_note %}If you didn't request this email, you can safely ignore it.{% endblock %}<br>
+              &copy; Cootle &middot; <a href="{{ frontend_url }}" style="color:#6247aa;text-decoration:underline;">{{ frontend_host }}</a>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>

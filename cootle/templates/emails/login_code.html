@@ -1,0 +1,10 @@
+{% extends "emails/base.html" %}
+{% block title %}Your login code{% endblock %}
+{% block preheader %}Your Cootle login code is {{ code }}{% endblock %}
+{% block content %}
+  <h1 style="margin:0 0 12px;font-size:28px;line-height:34px;font-weight:800;color:#1a072c;text-align:center;">Log in to Cootle</h1>
+  <p style="margin:0;font-size:15px;line-height:24px;color:#483956;text-align:center;">Here's your one-time code to log in to your account.</p>
+  {% with code_label="Login code" %}{% include "emails/_code.html" %}{% endwith %}
+  <p style="margin:0;font-size:13px;line-height:20px;color:#483956;text-align:center;">Enter this code on the login page. For your security, don't share it with anyone.</p>
+{% endblock %}
+{% block footer_note %}If you didn't try to log in, you can safely ignore this email.{% endblock %}
