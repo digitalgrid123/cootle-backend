@@ -371,7 +371,16 @@ class UserUpdateView(generics.UpdateAPIView):
             first_error = next(iter(serializer.errors.values()))[0]
             return Response({'status': str(first_error), 'errors': serializer.errors},
                             status=status.HTTP_400_BAD_REQUEST)
-        serializer.save()
+        try:
+            serializer.save()
+        except Exception as exc:
+            logger.exception('Profile update failed for user %s', request.user.pk)
+            if 'profile_pic' in request.data and request.data.get('profile_pic'):
+                message = 'Could not upload your picture. Please try again or use a different image.'
+            else:
+                message = 'Could not update your profile. Please try again.'
+            return Response({'status': message, 'error': exc.__class__.__name__},
+                            status=status.HTTP_502_BAD_GATEWAY)
         return Response({'status': 'Profile updated successfully', 'user': UserSerializer(request.user).data},
                         status=status.HTTP_200_OK)
 
