@@ -206,13 +206,13 @@ class UserRegistrationView(generics.CreateAPIView):
         serializer.is_valid(raise_exception=True)
 
         email = serializer.validated_data['email']
-        user, created = User.objects.get_or_create(email=email, username=email)
-        if not created:
+        user, created = User.objects.get_or_create(email=email, defaults={'username': email})
+        if not created and user.is_verified:
             return Response({'status': 'User already exists'}, status=status.HTTP_400_BAD_REQUEST)
 
-        if created or not user.is_verified:
-            code = user.generate_verification_code()
-            send_verification_email(email, code)
+        # New user, or an earlier sign-up that was never verified: (re)send a code.
+        code = user.generate_verification_code()
+        send_verification_email(email, code)
 
         return Response({'status': 'Verification code sent to your email'}, status=status.HTTP_201_CREATED)
 
@@ -240,7 +240,9 @@ class UserVerificationView(generics.GenericAPIView):
 
         email = serializer.validated_data['email']
         verification_code = serializer.validated_data['verification_code']
-        user = User.objects.get(email=email)
+        user = User.objects.filter(email=email).first()
+        if user is None:
+            return Response({'status': 'User does not exist'}, status=status.HTTP_400_BAD_REQUEST)
 
         if user.verification_code == verification_code:
             user.is_verified = True
@@ -275,7 +277,7 @@ class UserLoginView(generics.GenericAPIView):
         serializer.is_valid(raise_exception=True)
 
         email = serializer.validated_data['email']
-        user = User.objects.get(email=email)
+        user = User.objects.filter(email=email).first()
         if user:
             if user.is_verified:
 
@@ -284,7 +286,7 @@ class UserLoginView(generics.GenericAPIView):
 
                 return Response({'status': 'Login code sent to your email'}, status=status.HTTP_200_OK)
             else:
-                return Response({'status': 'User is not verified'}, status=status.HTTP_400_BAD_REQUEST)
+                return Response({'status': 'User is not verified. Please sign up again to get a new verification code.'}, status=status.HTTP_400_BAD_REQUEST)
         else:
             return Response({'status': 'User does not exist'}, status=status.HTTP_400_BAD_REQUEST)
 
@@ -312,7 +314,9 @@ class UserLoginVerificationView(generics.GenericAPIView):
 
         email = serializer.validated_data['email']
         verification_code = serializer.validated_data['verification_code']
-        user = User.objects.get(email=email)
+        user = User.objects.filter(email=email).first()
+        if user is None:
+            return Response({'status': 'User does not exist'}, status=status.HTTP_400_BAD_REQUEST)
 
         if user.verification_code == verification_code:
             refresh = RefreshToken.for_user(user)
